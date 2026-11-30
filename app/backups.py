@@ -40,7 +40,7 @@ def save_policy(pid,secret_policy,key_id,auto_delete,keep_last,min_age_days,conn
 def points():
     db.init_db()
     with db.db_conn() as conn:
-        return [dict(r) for r in conn.execute('SELECT p.*,b.archive_path,b.sha256,b.archive_size,b.created_at FROM backup_points p JOIN backups b ON b.id=p.backup_id ORDER BY b.id DESC')]
+        return [dict(r) for r in conn.execute('SELECT p.*,b.archive_path,b.sha256,b.archive_size,b.created_at,b.storage_id,b.storage_relpath FROM backup_points p JOIN backups b ON b.id=p.backup_id ORDER BY b.id DESC')]
 
 
 def point(point_id):
@@ -48,7 +48,9 @@ def point(point_id):
     if not row or row['state']!='available':raise BackupError('missing')
     # A registered path may not select any arbitrary configured archive.
     expected=settings.backups_dir/'engine-v1'/(row['id']+'.ptm')
-    if Path(row['archive_path'])!=expected:raise BackupError('unsafe_path')
+    if row.get('storage_id'):
+        if row['storage_relpath']!=f'projects/{settings.project_id}/engine-v1/{row["id"]}.ptm':raise BackupError('unsafe_path')
+    elif Path(row['archive_path'])!=expected:raise BackupError('unsafe_path')
     return row
 
 
@@ -104,22 +106,28 @@ def verify_unlocked(point_id,tick=lambda:None):
         raise
 
 
-def create(kind='full',description='',actor_id=None,job_id=None,tick=lambda:None,progress=lambda **_:None,commit_check=None):
+def create(kind='full',description='',actor_id=None,job_id=None,tick=lambda:None,progress=lambda **_:None,commit_check=None,storage_id=None):
     if kind not in ('full','incremental','checkpoint','pre_restore') or len(description)>4000:raise BackupError('policy')
     cfg=projects.current_settings.get()
     if cfg.project_id is None or cfg.agent_root is None:raise BackupError('policy')
     with project_lock(cfg.project_id),capacity():
+        if storage_id is not None:
+            from .storage_targets import destination,check_active
+            with destination(storage_id,cfg.project_id) as (target,storage):
+                def guarded_tick():check_active();tick()
+                def guarded_commit():check_active();(commit_check or tick)()
+                return _create_locked(kind,description,actor_id,job_id,guarded_tick,progress,guarded_commit,destination_path=target,storage=storage)
         return _create_locked(kind,description,actor_id,job_id,tick,progress,commit_check)
 
 
-def _create_locked(kind='full',description='',actor_id=None,job_id=None,tick=lambda:None,progress=lambda **_:None,commit_check=None,options_override=None,restore_context=None):
+def _create_locked(kind='full',description='',actor_id=None,job_id=None,tick=lambda:None,progress=lambda **_:None,commit_check=None,options_override=None,restore_context=None,destination_path=None,storage=None):
     """Internal caller owns project lock + capacity throughout backup/restore orchestration."""
     cfg=projects.current_settings.get()
     db.init_db()
     if any(p['state']=='deleting' for p in points()):raise BackupError('interrupted')
     opts=options_override or policy(cfg.project_id)
     store=ObjectStore(cfg,opts['key_id'],tick)
-    backup_dir=private_dir(cfg.backups_dir/'engine-v1');workspace=private_dir(cfg.temp_dir)
+    backup_dir=private_dir((destination_path or cfg.backups_dir)/'engine-v1');workspace=private_dir(cfg.temp_dir)
     parent=None;parent_manifest=None
     if kind=='incremental':
         parent=next((p for p in points() if p['state']=='available' and p['kind']!='pre_restore' and p['key_id']==opts['key_id']),None)
@@ -197,12 +205,21 @@ def _create_locked(kind='full',description='',actor_id=None,job_id=None,tick=lam
         verified_chain(point_id,tick,head=candidate)  # exact same parser used after publication
         (commit_check or tick)()
         # Preserve orphan archives on crashes; a UUID is never overwritten.
-        os.link(temp,final_path,follow_symlinks=False);fsync_dir(backup_dir)
+        if storage:
+            from .storage_targets import publish
+            publish(temp,final_path)
+        else:os.link(temp,final_path,follow_symlinks=False);fsync_dir(backup_dir)
         # Publication of point/snapshot/references/legacy compatibility row is one SQLite transaction.
+        if storage:commit_check()
         with db.db_conn() as conn:
             warning='engine.secrets_warning' if any(e.get('secret') for e in entries) and not store.key else ''
             bid=conn.execute('INSERT INTO backups(created_at,archive_path,archive_size,sha256,warning) VALUES(?,?,?,?,?)',
                              (manifest['created_at'],str(final_path),final_path.stat().st_size,archive_sha,warning)).lastrowid
+            if storage:
+                relative=f'projects/{cfg.project_id}/engine-v1/{point_id}.ptm'
+                canonical_path=Path(storage['path'])/storage['subpath']/'ProjectTimeMachine'/relative
+                conn.execute('UPDATE backups SET archive_path=?,storage_id=?,storage_relpath=? WHERE id=?',
+                             (str(canonical_path),storage['id'],relative,bid))
             files=[e for e in entries if e['type']=='file']
             sid=conn.execute('INSERT INTO snapshots(created_at,description,agent_root,total_files,python_files,total_bytes,functions_count,classes_count,sqlite_files,log_files,baseline_digest,content_status,project_id,backup_point_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                  (manifest['created_at'],description,restore_context['target'] if restore_context else str(cfg.agent_root),len(files),sum(e['path'].endswith('.py') for e in files),
@@ -222,7 +239,7 @@ def _create_locked(kind='full',description='',actor_id=None,job_id=None,tick=lam
                     conn.execute('INSERT INTO snapshot_content VALUES(?,?,?)',(sid,e['path'],e['sha256']))
             conn.executemany('INSERT INTO backup_point_objects VALUES(?,?,?,?,?)',
                              [(point_id,sha,e['storage_key'],e['size'],e['stored_size']) for sha,e in files_by_sha.items()])
-        return dict(backup_id=bid,point_id=point_id,snapshot_id=sid,archive_path=str(final_path),sha256=archive_sha,manifest=manifest)
+        return dict(backup_id=bid,point_id=point_id,snapshot_id=sid,archive_path=str(canonical_path if storage else final_path),sha256=archive_sha,manifest=manifest)
     finally:temp.unlink(missing_ok=True)
 
 
@@ -281,14 +298,25 @@ def retention(tick=lambda:None):
 
 
 def finish_deletion(p):
-    path=settings.backups_dir/'engine-v1'/(p['id']+'.ptm')
-    if str(path)!=p['archive_path']:raise BackupError('unsafe_path')
-    # A replaced symlink is never followed, nor used to select a different filename.
+    from .storage_targets import archive_path
+    expected=f'projects/{settings.project_id}/engine-v1/{p["id"]}.ptm'
+    if p.get('storage_id'):
+        if p['storage_relpath']!=expected:raise BackupError('unsafe_path')
+    elif str(settings.backups_dir/'engine-v1'/(p['id']+'.ptm'))!=p['archive_path']:raise BackupError('unsafe_path')
+    with archive_path(p) as path:_unlink_archive(path)
+    _collect_deleted(p)
+
+
+def _unlink_archive(path):
     from .filesystem import open_directory
     with open_directory(path.parent) as directory:
         try:os.unlink(path.name,dir_fd=directory)
         except FileNotFoundError:pass
         os.fsync(directory)
+
+
+def _collect_deleted(p):
+    from .filesystem import open_directory
     with db.db_conn() as conn:
         conn.execute("UPDATE snapshots SET content_status='unavailable' WHERE backup_point_id=?",(p['id'],))
         conn.execute('DELETE FROM snapshot_content WHERE snapshot_id=?',(p['snapshot_id'],))

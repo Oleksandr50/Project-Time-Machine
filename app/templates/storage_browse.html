@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>{{ t(title_key) }}</h1><p>{{ path }}</p>
+{% if choose_url %}<a class="btn primary" data-preserve-draft href="{{ choose_url }}">{{ t('ux.choose_folder') }}</a>{% endif %}<a class="btn" data-preserve-draft href="{{ return_url }}">{{ t('common.back') }}</a>
+{% for root in roots %}<p><a data-preserve-draft href="{{ url(browse_route,path=root|string,**(browse_params or {})) }}">{{ root }}</a></p>{% endfor %}
+{% for folder in folders %}<p><a data-preserve-draft href="{{ url(browse_route,path=folder,**(browse_params or {})) }}">{{ folder }}</a></p>{% endfor %}</section>{% endblock %}

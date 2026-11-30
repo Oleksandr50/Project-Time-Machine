@@ -51,6 +51,8 @@ from .restore_routes import router as restore_router
 app.include_router(restore_router)
 from .deletion_routes import router as deletion_router
 app.include_router(deletion_router)
+from .storage_routes import router as storage_router
+app.include_router(storage_router)
 
 
 @app.post('/projects/add')
@@ -58,8 +60,13 @@ def project_add(request: Request, path: str = Form(...), name: str = Form(defaul
     security.require_management(request, csrf_token)
     try:
         pid = projects.add_project(path,name,description,category)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
+    except (ValueError,OSError) as exc:
+        from .ui import render
+        error='ux.path_missing' if isinstance(exc,FileNotFoundError) else 'ux.path_permissions' if isinstance(exc,PermissionError) else 'ux.path_invalid'
+        response=render(request,'projects.html',title_key='nav.projects',show_form=True,editing_project=None,table=None,
+                        source_roots=projects.base_settings.allowed_roots,form_values=dict(name=name,description=description,category=category,path=path),form_error=error)
+        response.status_code=400
+        return response
     return RedirectResponse('/?project_id=' + str(pid), status_code=303)
 
 
@@ -220,7 +227,7 @@ def backups_download(id: int):
         if not r:
             raise HTTPException(404, "Backup не найден")
         p = Path(r["archive_path"])
-        if not p.exists():
+        if not r['storage_id'] and not p.exists():
             raise HTTPException(404, "Файл архива отсутствует")
 
     from .archives import open_archive, availability
@@ -235,20 +242,18 @@ def backups_download(id: int):
         from .backup_storage import project_lock,capacity,digest_stream
         with project_lock(settings.project_id),capacity():
             backups.verify_unlocked(engine[0])
-            handle=open_archive(p);stream=handle.__enter__()
-            try:
-                if digest_stream(stream)[0]!=r['sha256']:raise ValueError('engine.corrupt')
-                stream.seek(0)
-            except Exception:
-                handle.__exit__(None,None,None);raise
+            import os
+            with open_archive(p) as source:
+                if digest_stream(source)[0]!=r['sha256']:raise ValueError('engine.corrupt')
+                stream=os.fdopen(os.dup(source.fileno()),'rb');stream.seek(0)
         from starlette.background import BackgroundTask
         def verified_chunks():
             try:
                 for chunk in iter(lambda:stream.read(1024*1024),b''):yield chunk
-            finally:handle.__exit__(None,None,None)
+            finally:stream.close()
         return StreamingResponse(verified_chunks(),media_type='application/octet-stream',
                                  headers={'Content-Disposition':'attachment; filename="'+engine[0]+'.ptm"'},
-                                 background=BackgroundTask(handle.__exit__,None,None,None))
+                                 background=BackgroundTask(stream.close))
     def chunks():
         with open_archive(p) as stream:
             for chunk in iter(lambda:stream.read(1024*1024),b''): yield chunk
@@ -268,14 +273,14 @@ def action_analyze(description: str = Form(default="")):
 
 
 @app.post("/actions/backup")
-def action_backup(request:Request,kind:str=Form(default='full'),description:str=Form(default='')):
+def action_backup(request:Request,kind:str=Form(default='full'),description:str=Form(default=''),storage_id:str=Form(default='')):
     try:
         projects.validate_path(str(settings.agent_root))
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     from . import jobs
-    jobs.enqueue(settings.project_id,request.state.user['user_id'],kind=kind,description=description)
-    return RedirectResponse(url="/backups?project_id="+str(settings.project_id), status_code=303)
+    job_id=jobs.enqueue(settings.project_id,request.state.user['user_id'],kind=kind,description=description,storage_id=int(storage_id) if storage_id else None)
+    return RedirectResponse(url="/backups?project_id="+str(settings.project_id)+"&section=jobs&notice=backup_queued&queued="+job_id, status_code=303)
 
 
 @app.get("/api/status")

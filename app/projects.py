@@ -53,7 +53,9 @@ def get_project(project_id, include_disabled=False):
 
 
 def validate_path(value):
-    return validate_project(value,base_settings)
+    from .storage_targets import rows
+    destinations=tuple(Path(row['path'])/row['subpath']/'ProjectTimeMachine' for row in rows())
+    return validate_project(value,replace(base_settings,protected_roots=(*base_settings.protected_roots,*destinations)))
 
 
 def validate_options(name,description,category,exclusions,scan):
@@ -118,13 +120,15 @@ def project_settings(project):
     key=str(project['id'])
     # Explicit bindings survive migration; no runtime special case for ID 1.
     history=Path(project['history_path']) if project['history_path'] else base_settings.data_dir/'projects'/key/'history.sqlite'
+    from .storage_targets import rows
+    destinations=tuple(Path(row['path'])/row['subpath']/'ProjectTimeMachine' for row in rows())
     return replace(base_settings,agent_root=Path(project['path']),project_id=project['id'],
         data_dir=history.parent,db_path=history,
         backups_dir=Path(project['backup_path']) if project['backup_path'] else base_settings.backups_dir/'projects'/key,
         reports_dir=Path(project['report_path']) if project['report_path'] else base_settings.reports_dir/'projects'/key,
         metadata_dir=base_settings.metadata_dir/'projects'/key,
         exclusion_rules=tuple(project['exclusion_rules']),scan_settings=project['scan_settings'],
-        protected_roots=tuple(set(base_settings.storage_roots)))
+        protected_roots=tuple(set((*base_settings.storage_roots,*destinations))))
 
 
 def set_detected_languages(project_id, languages):

@@ -16,6 +16,9 @@ def guard(data_dir,exclusive=False):
         try:fcntl.flock(fd,(fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)|fcntl.LOCK_NB)
         except BlockingIOError:raise ValueError('Application or maintenance is running; stop this instance first') from None
         prefix=Path(data_dir).parent
+        transfer=prefix/'transfer-journal.json'
+        if not exclusive and transfer.exists() and json.loads(transfer.read_text()).get('phase')!='complete':
+            raise ValueError('Interrupted data import: restore the verified checkpoint before startup')
         if not exclusive and (prefix/'installation.json').exists() and (prefix/'update-journal.json').exists():
             if json.loads((prefix/'update-journal.json').read_text()).get('phase')!='complete':
                 raise ValueError('Interrupted update: explicit recovery is required before startup')

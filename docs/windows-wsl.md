@@ -6,7 +6,7 @@ launchers in the source checkout; the Linux-only installer archive does not cont
 these Windows launchers. Download the repository ZIP from GitHub's **Code → Download
 ZIP**, or clone the repository. Extract the complete tree, including `scripts/`.
 Use the [main branch source ZIP](https://github.com/Oleksandr50/Project-Time-Machine/archive/refs/heads/main.zip)
-containing `scripts/windows-wsl.ps1`. The original v0.7.7 tag predates these fixes;
+containing `scripts/windows-wsl.ps1`. The original v0.7.8 tag predates these fixes;
 choose main rather than the tag's source archive. [Русская инструкция](windows-wsl_RU.md).
 
 ## 1. Prepare Windows and Ubuntu

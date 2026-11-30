@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% block content %}
+<div class="pagehead"><h1>{{ t('storage.title') }}</h1><a class="btn primary" href="/settings/storages?mode=new">{{ t('ux.add_storage') }}</a></div>
+{% if notice in ['ux.storage_saved','ux.root_saved','storage.probe_ok'] %}<p class="notice" role="status">{{ t(notice) }}</p>{% endif %}
+{% if show_storage_form %}
+<section class="card"><h2>{{ t('ux.edit_storage') if editing_storage else t('ux.add_storage') }}</h2>
+{% if not editing_storage %}<nav class="section-tabs">{% for kind in ['folder','smb','usb'] %}<a class="btn {% if storage_kind==kind %}primary{% endif %}" href="/settings/storages?mode=new&kind={{ kind }}">{{ t('ux.kind.' ~ kind) }}</a>{% endfor %}</nav>{% else %}<p>{{ t('ux.kind.' ~ storage_kind) }}</p>{% endif %}
+{% if storage_kind=='folder' %}
+<p>{{ t('ux.storage_root_hint') }}</p>
+{% if roots %}<a class="btn" data-preserve-draft href="/settings/storages/browse">{{ t('ux.browse') }}</a>{% else %}<p class="notice warning">{{ t('ux.storage_root_first') }}</p>{% endif %}
+<form method="post" action="/settings/storages/add" class="form-grid">{{ m.csrf() }}
+<input type="hidden" name="storage_id" value="{{ editing_storage.id if editing_storage else '' }}">
+<label>{{ t('common.name') }}<input name="name" value="{{ form_values.get('name',editing_storage.name if editing_storage else '') }}" maxlength="200" required></label>
+<label>{{ t('common.path') }}<input name="path" value="{{ form_values.get('path',editing_storage.path if editing_storage else chosen_folder) }}" required></label>
+{{ m.password('current_password','ux.ptm_password') }}<button class="btn primary">{{ t('ux.save_probe') }}</button></form>
+{% elif storage_kind=='smb' %}
+<p class="notice">{{ t('storage.broker_hint') }}</p><form method="post" action="/settings/storages/smb" class="form-grid">{{ m.csrf() }}<input type="hidden" name="storage_id" value="{{ editing_storage.id if editing_storage else '' }}">
+<label>{{ t('common.name') }}<input name="name" value="{{ form_values.get('name',editing_storage.name if editing_storage else '') }}" required maxlength="200"></label>
+<label>{{ t('storage.share') }}<input name="source" value="{{ form_values.get('source',editing_storage.source if editing_storage else '') }}" placeholder="//nas/backups" required></label>
+<label>{{ t('storage.subfolder') }}<input name="subpath" value="{{ form_values.get('subpath',editing_storage.subpath if editing_storage else '') }}"></label><label>{{ t('auth.username') }}<input name="username" value="{{ form_values.get('username','') }}" required autocomplete="off"></label>
+{{ m.password('password','ux.nas_password') }}<label>{{ t('storage.domain') }}<input name="domain" value="{{ form_values.get('domain','') }}" autocomplete="off"></label>{{ m.password('current_password','ux.ptm_password') }}<button class="btn primary">{{ t('storage.connect') }}</button></form>
+{% elif storage_kind=='usb' %}
+<p class="notice">{{ t('storage.broker_hint') }}</p><form method="post" action="/settings/storages/usb" class="form-grid">{{ m.csrf() }}
+<label>{{ t('ux.usb_volume') }}<select name="volume_uuid" required>{% for device in usb_devices if not editing_storage or device.uuid==editing_storage.volume_uuid %}<option value="{{ device.uuid }}" {% if editing_storage and device.uuid==editing_storage.volume_uuid %}selected{% endif %} {% if device.ro %}disabled{% endif %}>{{ device.label or device.uuid }} · {{ device.size|bytes }} · {{ device.fstype }}{% if device.ro %} · {{ t('engine.storage_readonly') }}{% endif %}</option>{% endfor %}</select></label>
+<label>{{ t('common.name') }}<input name="name" value="{{ editing_storage.name if editing_storage else '' }}" required></label><label>{{ t('storage.subfolder') }}<input name="subpath" value="{{ editing_storage.subpath if editing_storage else '' }}"></label>{{ m.password('current_password','ux.ptm_password') }}<button class="btn primary" {% if not usb_devices %}disabled{% endif %}>{{ t('storage.connect') }}</button></form>
+{% if not usb_devices %}<p>{{ t('ux.no_usb') }}</p>{% endif %}
+{% endif %}<a class="btn" href="/settings/storages">{{ t('common.back') }}</a></section>
+{% else %}
+{% for storage in storages %}<section class="card"><div class="section-heading"><h2>{{ storage.name }}</h2><a class="btn" href="/settings/storages?edit={{ storage.id }}">{{ t('ux.edit_storage') }}</a></div>
+<p>{{ t('ux.kind.' ~ storage.kind) }} · {{ m.text(storage.path,90) }}</p><p>{{ t('engine.' ~ storage.status) }}{% if storage.free is not none %} · {{ storage.free|bytes }}{% endif %}</p>
+<div class="actions"><form method="post" action="/settings/storages/probe">{{ m.csrf() }}<input type="hidden" name="storage_id" value="{{ storage.id }}"><button class="btn">{{ t('ux.test_storage') }}</button></form>
+{% if storage.broker_key %}<form method="post" action="/settings/storages/connect">{{ m.csrf() }}<input type="hidden" name="storage_id" value="{{ storage.id }}"><button class="btn">{{ t('ux.reconnect') }}</button></form>
+<form method="post" action="/settings/storages/disconnect">{{ m.csrf() }}<input type="hidden" name="storage_id" value="{{ storage.id }}">{{ m.password('current_password','ux.ptm_password') }}<button class="btn">{{ t('storage.disconnect') }}</button></form>{% endif %}</div>
+<details><summary>{{ t('ux.storage_access') }}</summary><form method="post" action="/settings/storages/update" class="form-grid">{{ m.csrf() }}<input type="hidden" name="storage_id" value="{{ storage.id }}"><input type="hidden" name="name" value="{{ storage.name }}">
+<label class="check"><input type="checkbox" name="enabled" {% if storage.enabled %}checked{% endif %}>{{ t('ux.storage_enabled') }}</label>{{ m.password('current_password','ux.ptm_password') }}<button class="btn">{{ t('common.save') }}</button></form></details></section>
+{% else %}<section class="empty-state"><h2>{{ t('ux.no_storages') }}</h2><p>{{ t('ux.storage_start') }}</p><a class="btn primary" href="/settings/storages?mode=new">{{ t('ux.add_storage') }}</a></section>{% endfor %}
+{% endif %}
+{% if show_storage_form and storage_kind=='folder' %}<section class="card"><details {% if not roots %}open{% endif %}><summary>{{ t('storage.roots') }}</summary><p>{{ t('ux.storage_root_hint') }}</p>{% for root in roots %}<p>{{ m.text(root,90) }}</p>{% endfor %}<form method="post" action="/settings/storages/root" class="form-grid">{{ m.csrf() }}<label>{{ t('common.path') }}<input name="path" required></label>{{ m.password('current_password','ux.ptm_password') }}<button class="btn">{{ t('common.save') }}</button></form></details></section>{% endif %}
+{% endblock %}

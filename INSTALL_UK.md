@@ -1,4 +1,11 @@
-# Project Time Machine 0.7.7 — Linux
+# Project Time Machine 0.7.8 — Linux
+
+
+Створення копії спочатку відкриває форму вибору проєкту, типу та сховища. У доступного
+архіву є дія відновлення. Розклади й правила зберігання мають окремі вкладки.
+Історія об'єднує знімки, зміни, порівняння та файли; діагностика — код, аудит,
+журнали та SQLite. Сховища доступні в головному меню адміністратора. Експорт/імпорт
+програми — у «Налаштування → Перенесення даних Time Machine».
 
 ## Встановлення
 
@@ -8,8 +15,8 @@ Ubuntu: `sudo apt install python3-venv`. Запускайте інсталято
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.7-linux.tar.gz
-cd project-time-machine-0.7.7
+tar -xzf project-time-machine-0.7.8-linux.tar.gz
+cd project-time-machine-0.7.8
 ./install.sh
 ```
 

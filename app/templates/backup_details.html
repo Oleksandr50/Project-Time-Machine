@@ -1,0 +1,9 @@
+{% import '_macros.html' as m with context %}
+<details><summary>{{ t('common.details') }}</summary>
+<p>{{ t('common.path') }}: {{ m.text(row.archive_path,65) }}</p><p>SHA-256: {{ m.text(row.sha256,30) }}</p>
+{% if row.point_id %}<p>{{ t('engine.point_id') }}: {{ m.text(row.point_id) }}</p><p>{{ t('engine.last_verified') }}: {{ row.verified_at|display_date }}</p>
+{% if row.parent_id %}<p>{{ t('engine.parent') }}: {{ m.text(row.parent_id) }}</p>{% endif %}{% if row.key_id %}<p>{{ t('engine.encryption') }}: {{ row.key_id }}</p>{% endif %}
+{% if row.last_error %}<p class="notice warning">{{ t('engine.' ~ row.last_error) }}</p>{% endif %}
+{% if row.state=='available' and request.state.user.role in ['administrator','operator'] %}<form method="post" action="{{ url('/actions/verify') }}">{{ m.csrf() }}<input type="hidden" name="point_id" value="{{ row.point_id }}"><button class="btn small">{{ t('engine.verify') }}</button></form>{% endif %}
+{% if row.state=='available' and request.state.user.role=='administrator' %}<form method="post" action="{{ url('/backups/protect') }}" class="stack">{{ m.csrf() }}<input type="hidden" name="point_id" value="{{ row.point_id }}"><label class="check"><input type="checkbox" name="protected" {% if row.protected %}checked{% endif %}>{{ t('engine.protected') }}</label>{{ m.password('current_password','auth.current') }}<button class="btn small">{{ t('common.save') }}</button></form>{% endif %}
+{% endif %}</details>

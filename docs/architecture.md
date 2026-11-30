@@ -1,10 +1,10 @@
-# Architecture — 0.7.7
+# Architecture — 0.7.8
 
 FastAPI serves Jinja2 templates with local CSS/JavaScript and four JSON locale dictionaries.
 No external CDN, embedded font library or vendored frontend package is used.
 A SQLite registry holds projects, users, sessions, ACLs, jobs and restore operations;
 per-project SQLite databases hold historical snapshots, audit and backup metadata.
-Registry schema 5 and history schema 4 use checked, backed-up transactional migrations.
+Registry schema 6 and history schema 5 use checked, backed-up transactional migrations.
 
 Code, configuration, state, metadata, immutable content, backups, logs and temporary
 files are separate. ContextVar selects the project for each request or worker. File
@@ -24,3 +24,11 @@ atomic replacement is not promised. Analysis never executes project code or auto
 Native Linux deployment uses immutable release directories and per-release environments,
 with persistent state outside code. Updates retain rollback releases and verified database
 checkpoints. See SECURITY.md and the installation guides for access and reliability limits.
+
+Storage targets have stable IDs, mount identities and relative archive paths. Optional SMB/USB
+mounting uses a constrained, separately installed root broker; the web application stays
+unprivileged. Portable metadata exports use password-derived AES-256-GCM encryption.
+Working SQLite databases stay local. See [storage and transfer guide](storages.md).
+
+The UI groups project history and diagnostics while retaining existing routes. Backups
+use one catalog, an explicit destination form and separate job/schedule/policy tabs.

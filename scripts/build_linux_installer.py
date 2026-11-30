@@ -10,7 +10,8 @@ def build(output):
     version=ast.literal_eval(ast.parse((ROOT/'app/version.py').read_text()).body[0].value)
     archive_name='project-time-machine-'+version+'-linux.tar.gz';top='project-time-machine-'+version
     names=['install.sh','setup.sh','start.sh','INSTALL.md','INSTALL_EN.md','INSTALL_PL.md','INSTALL_UK.md','LICENSE','AUTHORS','COPYRIGHT','THIRD_PARTY_NOTICES.md','requirements.txt','requirements.lock','config/settings.example.json']
-    names += ['scripts/'+n for n in ('install.py','setup.py','start.py','manage.py','generate_backup_key.py')]
+    names += ['scripts/'+n for n in ('install.py','setup.py','start.py','manage.py','generate_backup_key.py','install_mount_broker.sh')]
+    names += ['docs/storages.md']
     names += [p.relative_to(ROOT).as_posix() for p in (ROOT/'app').rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.name!='release.py' and (p.suffix in ('.py','.html','.css','.js') or p.parent.name=='locales' and p.suffix=='.json')]
     names += [p.relative_to(ROOT).as_posix() for p in (ROOT/'third_party').rglob('*') if p.is_file()]
     files={}

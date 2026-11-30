@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,json,os,subprocess,sys,uuid
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 p=argparse.ArgumentParser();p.add_argument('--prefix',required=True)
-p.add_argument('command',choices=('start','stop','restart','run','status','doctor','self-test','update','recover-update','recover-settings','setup','setup-code','network-on','network-off','allow-root','backup-state','service-install','uninstall'))
+p.add_argument('command',choices=('start','stop','restart','run','status','doctor','self-test','update','recover-update','recover-settings','recover-import','setup','setup-code','network-on','network-off','allow-root','backup-state','service-install','uninstall'))
 p.add_argument('value',nargs='?');a=p.parse_args()
 from app import installation as i
 try:
@@ -42,6 +42,11 @@ try:
         if not a.value:raise ValueError('Specify the extracted new release directory')
         subprocess.run([sys.executable,'-B',str(Path(a.value).resolve()/'scripts/install.py'),'--prefix',str(prefix)],check=True,env=i.environment(prefix))
     elif a.command=='recover-update':i.recover_update(prefix)
+    elif a.command=='recover-import':
+        if a.value!='ROLLBACK':raise ValueError('Stop this instance and specify recover-import ROLLBACK')
+        from app.data_transfer import recover_import
+        from app import projects
+        recover_import(projects.base_settings)
     elif a.command=='service-install':i.install_service(prefix);i.start(prefix)
     elif a.command=='backup-state':
         from app import projects

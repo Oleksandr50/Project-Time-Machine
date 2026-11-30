@@ -106,6 +106,7 @@
           if (counts) counts.textContent = job.progress_files + ' / ' + job.total_files;
         }
         if (active) setTimeout(poll, 1500);
+        else location.reload();
       } catch { /* The refresh link remains available during network loss. */ }
     };
     setTimeout(poll, 500);
@@ -135,4 +136,65 @@
     field.addEventListener('input', update);update();
   });
   measure();
+})();
+
+(() => {
+  const mode = document.querySelector('[data-restore-mode]');
+  const updateMode = () => document.querySelectorAll('[data-restore-field]').forEach(label => {
+    const active = label.dataset.restoreField === mode?.value;
+    label.hidden = !active;
+    label.querySelectorAll('input,textarea').forEach(field => { field.disabled = !active; field.required = active; });
+  });
+  mode?.addEventListener('change', updateMode);
+  if (mode) updateMode();
+  const source = document.querySelector('select[name="source"]');
+  const browse = document.querySelector('[data-restore-browse]');
+  const updateBrowse = () => { if (browse && source) { const target=new URL(browse.href);target.searchParams.set('source',source.value);browse.href=target.pathname+target.search; } };
+  source?.addEventListener('change',updateBrowse);updateBrowse();
+  const monitor = document.querySelector('[data-operation-monitor]');
+  if (monitor) {
+    const poll = async () => {
+      try {
+        const response = await fetch(monitor.dataset.jobsUrl, {headers:{Accept:'application/json'},cache:'no-store'});
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.jobs.some(job => ['queued','running'].includes(job.state))) { location.reload(); return; }
+        setTimeout(poll,1500);
+      } catch { setTimeout(poll,3000); }
+    };
+    setTimeout(poll,700);
+  }
+  const protectedNames = /password|token|secret|setup_code|confirmation|acknowledge|preview_id/i;
+  let submitted = false;
+  let preserveNavigation = false;
+  const forms = [...document.querySelectorAll('form[method="post"]')].map((form,index) => {
+    const fields = [...form.querySelectorAll('input,textarea,select')].filter(field =>
+      field.name && !protectedNames.test(field.name) && !['hidden','password','file','submit'].includes(field.type));
+    if (!fields.length) return null;
+    const context = new URL(location.href);
+    const identity = ['project_id','edit','kind','mode','view'].map(name => name+'='+context.searchParams.get(name)).join('&');
+    const key = 'ptm.draft.'+document.body.dataset.user+'.'+location.pathname+'?'+identity+'.'+form.getAttribute('action')+'.'+index;
+    const values = () => Object.fromEntries(fields.map(field => [field.name,field.type==='checkbox'?field.checked:field.value]));
+    const original = JSON.stringify(values());
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      if (saved) fields.forEach(field => {
+        if (field.name==='path' && context.searchParams.has('folder') || ['destination','mode'].includes(field.name) && context.searchParams.has('parent')) return;
+        if (Object.hasOwn(saved,field.name)) {
+          if (field.type==='checkbox') field.checked=Boolean(saved[field.name]); else field.value=saved[field.name];
+        }
+      });
+    } catch {}
+    form.addEventListener('input', () => { try { sessionStorage.setItem(key,JSON.stringify(values())); } catch {} });
+    form.addEventListener('change', () => { try { sessionStorage.setItem(key,JSON.stringify(values())); } catch {} });
+    form.addEventListener('submit', () => { submitted=true; try { sessionStorage.removeItem(key); } catch {} });
+    return {dirty:() => JSON.stringify(values())!==original};
+  }).filter(Boolean);
+  if (mode) updateMode();
+  document.querySelectorAll('[data-preserve-draft]').forEach(link => link.addEventListener('click',()=>{preserveNavigation=true;}));
+  window.addEventListener('beforeunload', event => {
+    if (!submitted && !preserveNavigation && forms.some(form => form.dirty())) {
+      event.preventDefault(); event.returnValue=document.body.dataset.unsaved;
+    }
+  });
 })();

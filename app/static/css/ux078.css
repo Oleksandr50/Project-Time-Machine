@@ -1,0 +1,10 @@
+.section-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin:.7rem 0 1rem}
+.section-tabs .btn{white-space:normal}
+[hidden]{display:none!important}
+.archive-actions{display:flex;flex-wrap:wrap;gap:.4rem;min-width:11rem}
+.table-scroll td details{min-width:9rem;max-width:30rem}
+.table-scroll td details p{overflow-wrap:anywhere}
+.key-value{flex-wrap:wrap;gap:.6rem}
+.date{white-space:nowrap}
+.content>p[role=alert]{scroll-margin-top:6rem}
+@media(max-width:640px){.section-tabs .btn{flex:1 1 40%}.pagehead{flex-wrap:wrap}.key-value>*{max-width:100%;overflow-wrap:anywhere}}

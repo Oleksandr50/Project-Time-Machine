@@ -1,4 +1,11 @@
-# Project Time Machine 0.7.7 — Linux
+# Project Time Machine 0.7.8 — Linux
+
+
+Tworzenie kopii otwiera formularz wyboru projektu, typu i magazynu. Dostępna kopia
+ma akcję przywracania. Harmonogramy i zasady przechowywania mają osobne karty.
+Historia grupuje migawki, zmiany, porównanie i pliki; diagnostyka — kod, audyt,
+logi i SQLite. Administrator zarządza magazynami w menu głównym. Eksport i import
+aplikacji znajdują się w Ustawieniach, w sekcji przenoszenia danych Time Machine.
 
 ## Instalacja
 
@@ -8,8 +15,8 @@ użytkownik, bez sudo. Istniejący Python z uv jest wykrywany automatycznie.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.7-linux.tar.gz
-cd project-time-machine-0.7.7
+tar -xzf project-time-machine-0.7.8-linux.tar.gz
+cd project-time-machine-0.7.8
 ./install.sh
 ```
 

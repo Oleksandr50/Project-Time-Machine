@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>{{ t('storage.export') }}</h1><p>{{ result.path }}</p><p class="notice warning">{{ t('storage.separate_archives') }}</p><p>{{ result.manifest.separate_archives|length }}</p></section>{% endblock %}

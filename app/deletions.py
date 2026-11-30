@@ -1,5 +1,6 @@
 """Owner-confirmed deletion with durable retry journals and canonical storage boundaries."""
 from pathlib import Path
+from contextlib import ExitStack,closing
 import hashlib,hmac,json,os,secrets,shutil,stat,time
 from . import projects,auth,db,backups,i18n
 from .backup_storage import project_lock,private_dir,read_private,BackupError
@@ -80,6 +81,13 @@ def delete_project(pid,user,token,confirmation):
         if project['enabled']:raise ValueError('delete.active')
         if confirmation!=project['name']:raise ValueError('delete.confirm_error')
         idle(conn,pid,queued=True);paths=project_paths(project)
+        history=projects.project_settings(project).db_path
+        if history.exists():
+            import sqlite3
+            with closing(sqlite3.connect(history.as_uri()+'?mode=ro',uri=True)) as state:
+                columns={r[1] for r in state.execute('PRAGMA table_info(backups)')}
+                if 'storage_id' in columns and state.execute('SELECT 1 FROM backups WHERE storage_id IS NOT NULL LIMIT 1').fetchone():
+                    raise BackupError('storage_project_archives')
         for other in conn.execute('SELECT id,path,history_path,backup_path,report_path FROM projects WHERE id!=?',(pid,)):
             for value in (other['path'],other['history_path'],other['backup_path'],other['report_path']):
                 if value and any(inside(Path(value),parent/name) or inside(parent/name,Path(value)) for parent,name in paths):raise ValueError('delete.storage')
@@ -130,7 +138,7 @@ def delete_archive(pid,aid,user,token,confirmation):
     from .config import settings
     if pid!=settings.project_id:raise ValueError('delete.access')
     if settings.backups_dir!=projects.base_settings.backups_dir/'projects'/str(pid):raise ValueError('delete.storage')
-    with project_lock(pid),projects.registry() as registry:
+    with project_lock(pid),projects.registry() as registry,ExitStack() as storage_stack:
         registry.execute('BEGIN IMMEDIATE');administrator(registry,user);idle(registry,pid)
         project=projects.get_project(pid);archive=archive_row(aid)
         if confirmation!=str(aid):raise ValueError('delete.confirm_error')
@@ -145,13 +153,17 @@ def delete_archive(pid,aid,user,token,confirmation):
             for row in registry.execute('SELECT spec_json FROM restore_previews WHERE project_id=? AND expires_at>? AND used_at IS NULL',(pid,time.time())):
                 if point in row[0]:raise ValueError('delete.referenced')
         path=Path(archive['archive_path'])
-        if not path.is_relative_to(settings.backups_dir) or '..' in path.parts:raise ValueError('delete.storage')
+        if archive.get('storage_id'):
+            from .storage_targets import archive_path
+            if not point or archive['storage_relpath']!=f'projects/{pid}/engine-v1/{point}.ptm':raise ValueError('delete.storage')
+            path=storage_stack.enter_context(archive_path(archive))
+        elif not path.is_relative_to(settings.backups_dir) or '..' in path.parts:raise ValueError('delete.storage')
         with open_directory(path.parent) as fd:
             try:entry=os.stat(path.name,dir_fd=fd,follow_symlinks=False)
             except FileNotFoundError:entry=None
             if entry and (not stat.S_ISREG(entry.st_mode) or entry.st_uid!=os.geteuid()):raise ValueError('delete.storage')
         consume(token,user,project,archive)
-        journal=journal_path(pid,aid);atomic_json(journal,dict(phase='deleting',project_id=pid,archive_id=aid,path=str(path)))
+        journal=journal_path(pid,aid);atomic_json(journal,dict(phase='deleting',project_id=pid,archive_id=aid,path=archive['archive_path'],storage_id=archive.get('storage_id')))
         if point:
             with db.db_conn() as conn:
                 conn.execute("UPDATE backup_points SET state='deleting' WHERE id=?",(point,))

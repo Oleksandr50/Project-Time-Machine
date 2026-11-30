@@ -51,9 +51,9 @@ def policy(request:Request,secret_policy:str=Form(...),key_id:str=Form(default='
 
 @router.post('/backups/schedule')
 def schedule(request:Request,task:str=Form(...),kind:str=Form(default='full'),
-             interval:int=Form(default=86400),enabled:str=Form(default='off'),current_password:str=Form(default='')):
+             interval:int=Form(default=86400),enabled:str=Form(default='off'),current_password:str=Form(default=''),storage_id:str=Form(default='')):
     with admin_transaction(request,current_password) as (conn,user):
-        jobs.schedule(settings.project_id,user['user_id'],task,kind,interval,enabled=='on',conn)
+        jobs.schedule(settings.project_id,user['user_id'],task,kind,interval,enabled=='on',conn,storage_id=int(storage_id) if storage_id else None)
     return back()
 
 

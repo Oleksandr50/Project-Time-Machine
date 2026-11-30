@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>{{ t('storage.import') }}</h1>
+{% if result and result.ok %}<p>{{ t('engine.state.succeeded') }}</p><p>{{ result.backup }}</p>
+{% elif result %}<p class="notice danger">{{ t('engine.' ~ (result.error_code or 'internal')) }}</p>
+{% else %}<p>{{ t('storage.import_pending') }}</p>{% endif %}
+<a class="btn" href="{{ url('/settings/storages/import-status',plan_id=plan_id) }}">{{ t('engine.refresh') }}</a></section>{% endblock %}

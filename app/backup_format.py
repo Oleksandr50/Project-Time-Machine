@@ -86,6 +86,13 @@ def write_package(destination,manifest,store,tick):
 
 @contextmanager
 def package(path,expected,cfg,tick):
+    from .storage_targets import archive_path
+    with archive_path(dict(expected,archive_path=str(path))) as resolved:
+        with _package(resolved,expected,cfg,tick) as result:yield result
+
+
+@contextmanager
+def _package(path,expected,cfg,tick):
     """Expected digest comes from trusted SQLite, not a sidecar supplied with the ZIP."""
     try:
         with read_private(path) as stream:

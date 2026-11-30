@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 router=APIRouter()
 SNAPSHOT_COLS=[C('id','common.id'),C('created_at','common.date','date'),C('description','common.description'),C('content_status','common.type','state'),C('total_files','common.files','number'),C('python_files','common.python','number'),C('functions_count','common.functions','number'),C('classes_count','common.classes','number'),C('changes_from_prev','common.changes','number')]
-BACKUP_COLS=[C('id','common.id'),C('created_at','common.date','date'),C('kind','common.type','backup_kind'),C('snapshot_id','common.snapshot'),C('archive_path','common.path','path'),C('archive_size','common.size','bytes'),C('sha256','common.hash','hash'),C('availability','backup.availability','state'),C('download','delete.actions','backup_actions')]
+BACKUP_COLS=[C('id','common.id'),C('created_at','common.date','date'),C('kind','common.type','backup_kind'),C('snapshot_id','common.snapshot'),C('storage_name','storage.title'),C('archive_path','common.path','path'),C('archive_size','common.size','bytes'),C('sha256','common.hash','hash'),C('availability','backup.availability','state'),C('download','delete.actions','backup_actions'),C('details','common.details','backup_details')]
 EVENT_COLS=[C('created_at','common.date','date'),C('event_type','common.type','event'),C('path_a','common.path','path'),C('path_b','compare.b','path'),C('comment','common.description','message')]
 FILE_COLS=[C('path','common.path','file_link'),C('file_type','common.type','file'),C('size','common.size','bytes'),C('mtime','common.modified','epoch'),C('sha256','common.hash','hash'),C('lines','common.lines','number')]
 FUNCTION_COLS=[C('risk_level','audit.risk','risk'),C('qualname','common.name'),C('path','common.path','path'),C('lineno','common.line','number'),C('kind','common.type','entity'),C('signature','audit.signature','path'),C('analyzer_id','analysis.adapter'),C('file_category','analysis.scope','scope')]
@@ -52,8 +52,14 @@ def collection(request,title,table,**ctx):return render(request,'collection.html
 def dashboard(request:Request):
     totals=dict(projects=len(request.state.projects),snapshots=0,archives=0,volume=0,missing=0,recoverable=0)
     last_analysis=None;last_backup=None;recent=[];warnings=[]
-    for project in request.state.projects:
+    scoped='project_id' in request.query_params
+    overview_projects=[request.state.project] if scoped and request.state.project else request.state.projects
+    totals['projects']=len(overview_projects)
+    project_status=[]
+    for project in overview_projects:
         cfg=projects.project_settings(project)
+        item=dict(id=project['id'],name=project['name'],recoverable=0)
+        project_status.append(item)
         if not cfg.db_path.exists():continue
         conn=None
         try:
@@ -65,7 +71,8 @@ def dashboard(request:Request):
                 last=conn.execute('SELECT max(created_at) FROM snapshots WHERE backup_point_id IS NULL').fetchone()[0]
             if last:last_analysis=max(last_analysis or last,last)
             # A declared status is reported separately; no legacy snapshot is promoted.
-            totals['recoverable']+=conn.execute("SELECT count(*) FROM snapshots WHERE content_status='recoverable'").fetchone()[0]
+            item['recoverable']=conn.execute("SELECT count(*) FROM snapshots WHERE content_status='recoverable'").fetchone()[0]
+            totals['recoverable']+=item['recoverable']
             for b in conn.execute('SELECT archive_path,archive_size,created_at FROM backups'):
                 last_backup=max(last_backup or b['created_at'],b['created_at'])
                 if availability_for(b['archive_path'],cfg)=='Available':totals['archives']+=1;totals['volume']+=b['archive_size']
@@ -82,9 +89,9 @@ def dashboard(request:Request):
     recent=sorted(recent,key=lambda r:(r['created_at'],r['project_id'],r['id']),reverse=True)[:100]
     warnings=sorted(warnings,key=lambda r:(r.get('discovered',''),r.get('project_id',0),r.get('id',0)),reverse=True)
     from . import jobs
-    dashboard_jobs=sorted([row for p in request.state.projects for row in jobs.polled_jobs(p['id'])],
+    dashboard_jobs=sorted([row for p in overview_projects for row in jobs.polled_jobs(p['id'])],
                           key=lambda r:(r['created_at'],r['id']),reverse=True)[:100]
-    return render(request,'index.html',title_key='nav.dashboard',totals=totals,last_analysis=last_analysis,last_backup=last_backup,recent=recent,warnings=warnings[:100],dashboard_jobs=dashboard_jobs)
+    return render(request,'index.html',title_key='nav.dashboard',totals=totals,last_analysis=last_analysis,last_backup=last_backup,recent=recent,warnings=warnings[:100],dashboard_jobs=dashboard_jobs,project_status=project_status)
 
 
 def availability_for(path,cfg):
@@ -96,9 +103,14 @@ def availability_for(path,cfg):
 @router.get('/projects')
 def project_page(request:Request):
     rows=request.state.all_projects
-    cols=[C('id','common.id'),C('name','common.name','project_link'),C('description','common.description'),C('category','common.category'),C('path','common.path','path'),C('status','common.status','state'),C('updated_at','common.updated','date')]
+    cols=[C('id','common.id'),C('name','common.name','project_link'),C('description','common.description'),C('category','common.category'),C('path','common.path','path'),C('status','common.status','state'),C('updated_at','common.updated','date'),C('actions','delete.actions','project_actions')]
     table=memory_page(request,rows,cols,default='name')
-    return render(request,'projects.html',title_key='nav.projects',table=table)
+    selected=None
+    if request.query_params.get('edit'):
+        try:selected=next(row for row in rows if row['id']==int(request.query_params['edit']))
+        except (ValueError,StopIteration):raise HTTPException(404,'Проект недоступен')
+    return render(request,'projects.html',title_key='nav.projects',table=table,editing_project=selected,
+                  show_form=request.query_params.get('view')=='new' or selected is not None,source_roots=projects.base_settings.allowed_roots)
 
 
 @router.get('/snapshots')
@@ -120,23 +132,40 @@ def timeline(request:Request):
 
 @router.get('/backups')
 def backups(request:Request):
+    from .storage_targets import rows as storage_rows
     services.ensure_db()
     with db.db_conn() as conn:
         rows=[dict(r) for r in conn.execute('SELECT b.*,p.id AS point_id,p.kind,p.parent_id,p.key_id,p.protected,p.state,p.last_error,p.verified_at FROM backups b LEFT JOIN backup_points p ON p.backup_id=b.id')]
-    for row in rows:row['availability']=availability(row['archive_path']);row['download']=row['id'] if row['availability']=='Available' else None
+    from .storage_targets import get,pinned
+    from .backup_storage import BackupError
+    for row in rows:
+        row['availability']=availability(row['archive_path']);row['storage_name']=i18n.tr('storage.default') if row.get('point_id') else i18n.tr('engine.kind.legacy')
+        if row['storage_id']:
+            try:
+                row['storage_name']=get(row['storage_id'])['name']
+                with pinned(row['storage_id']):pass
+            except BackupError:row['availability']='StorageOffline'
+        row['download']=row['id'] if row['availability']=='Available' else None
     value=request.query_params.get('kind','')
-    if value not in ('','Available','Missing','Unavailable'):raise HTTPException(400,'error.table')
+    if value not in ('','Available','Missing','Unavailable','StorageOffline'):raise HTTPException(400,'error.table')
     if value:rows=[r for r in rows if r['availability']==value]
     page=memory_page(request,rows,BACKUP_COLS);page.filter_value=value
+    page.default_visible=['id','created_at','kind','storage_name','archive_size','availability','download','details']
+    section=request.query_params.get('section','copies')
+    if section not in ('copies','create','jobs','schedule','policy'):raise HTTPException(400,'error.table')
     from . import jobs
     from . import backups as engine
     with projects.registry() as conn:
         schedules=[dict(r) for r in conn.execute('SELECT * FROM job_schedules WHERE project_id=?',(settings.project_id,))]
     try:job_page=jobs.job_page(settings.project_id,int(request.query_params.get('jobs_page','1')))
     except ValueError:raise HTTPException(400,'error.table')
-    return render(request,'backups.html',title_key='nav.backups',table=page,filters=[(v,'state.'+v) for v in ('Available','Missing','Unavailable')],
+    queued_job=next((job for job in jobs.polled_jobs(settings.project_id) if job['id']==request.query_params.get('queued')),None)
+    queued_storage=None
+    if queued_job:
+        queued_storage=get(queued_job['storage_id'])['name'] if queued_job['storage_id'] else i18n.tr('storage.default')
+    return render(request,'backups.html',title_key='nav.backups',table=page,backup_section=section,queued_job=queued_job,queued_storage=queued_storage,filters=[(v,'state.'+v) for v in ('Available','Missing','Unavailable','StorageOffline')],
                   policy=engine.policy(settings.project_id),schedules=schedules,jobs=job_page['rows'],job_history=job_page,
-                  key_ids=sorted(projects.base_settings.encryption_keys),points=engine.points())
+                  key_ids=sorted(projects.base_settings.encryption_keys),points=engine.points(),storages=storage_rows())
 
 
 @router.get('/files')
@@ -392,3 +421,35 @@ def report(request:Request):
     from .redaction import redact
     content=redact(path.read_text(encoding='utf-8',errors='replace'))
     return render(request,'report.html',title_key='nav.report',content=content)
+
+
+@router.get('/projects/browse')
+@router.get('/restore/browse')
+def project_browse(request:Request,path:str=''):
+    from .filesystem import absolute,open_directory,inside,forbidden,validate_project
+    from .auth import AuthError
+    restoring=request.url.path=='/restore/browse'
+    if restoring:
+        if not request.state.project or not auth.can_restore(request.state.user,request.state.project['id']):raise AuthError(403,'engine.restore_access')
+    elif request.state.user['role']!='administrator':raise AuthError(403,'Требуется роль Administrator')
+    roots=projects.base_settings.allowed_roots
+    directory=absolute(path) if path else roots[0] if roots else None
+    if directory is None or not any(inside(directory,root) for root in roots) or forbidden(directory):raise ValueError('ux.path_invalid')
+    folders=[]
+    with open_directory(directory) as fd:
+        with os.scandir(fd) as entries:
+            for entry in entries:
+                candidate=directory/entry.name
+                if len(folders)>=1000:break
+                if entry.is_dir(follow_symlinks=False) and not forbidden(candidate) and not any(inside(candidate,Path(protected)) for protected in projects.base_settings.storage_roots):
+                    folders.append(str(candidate))
+    selectable=not any(inside(directory,Path(protected)) for protected in projects.base_settings.storage_roots)
+    if not restoring:
+        try:validate_project(str(directory),projects.base_settings)
+        except (OSError,ValueError):selectable=False
+    from urllib.parse import urlencode
+    browse_params=dict(project_id=request.state.project['id'],source=request.query_params.get('source','')) if restoring else {}
+    return_url='/restore?'+urlencode(dict(browse_params,mode='alternate')) if restoring else '/projects?view=new'
+    choose_url='/restore?'+urlencode(dict(browse_params,mode='alternate',parent=str(directory))) if restoring else '/projects?'+urlencode(dict(view='new',folder=str(directory)))
+    return render(request,'storage_browse.html',title_key='projects.absolute',path=str(directory),folders=sorted(folders),roots=roots,
+                  browse_route=request.url.path,browse_params=browse_params,return_url=return_url,choose_url=choose_url if selectable else None)

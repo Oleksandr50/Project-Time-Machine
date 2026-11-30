@@ -1,10 +1,19 @@
-# Project Time Machine 0.7.7
+# Project Time Machine 0.7.8
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
 Lokalna historia projektów, sprawdzane kopie zapasowe i przywracanie z potwierdzeniem
 w przeglądarce. FastAPI, Jinja2 i SQLite. Linux z Pythonem 3.11–3.13; interfejs en/ru/pl/uk.
 Dołączono konfigurację Docker. Na Windows dostępna jest instalacja przez WSL2, bez natywnego EXE.
+
+## Nowości w 0.7.8
+
+Tworzenie kopii otwiera formularz wyboru projektu, typu i magazynu. Archiwum ma akcję
+przywracania; źródła nie są powielane, a pola zależą od trybu. Historia i diagnostyka
+grupują istniejące narzędzia. Administrator zarządza folderami/SMB/USB w Magazynach,
+a eksportem/importem aplikacji w Ustawieniach. [Magazyny i ograniczenia](docs/storages.md).
+Testy na fizycznym SMB/USB i ARM64 pozostają do wykonania. Zrzuty przedstawiają 0.7.7;
+w 0.7.8 nawigacja jest pogrupowana.
 
 ## Instalacja
 

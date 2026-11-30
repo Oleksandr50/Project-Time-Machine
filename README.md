@@ -1,4 +1,4 @@
-# Project Time Machine 0.7.7
+# Project Time Machine 0.7.8
 
 [Русский](README_RU.md) · [Polski](README_PL.md) · [Українська](README_UK.md)
 
@@ -7,6 +7,16 @@ FastAPI, Jinja2 and SQLite; Linux with Python 3.11–3.13. The interface support
 Russian, Polish and Ukrainian. Native Windows binaries are not provided; WSL2 is the
 Linux-based Windows route. See the [Windows/WSL2 guide](docs/windows-wsl.md). Docker configuration is included.
 
+## What changed in 0.7.8
+
+Backup creation always opens an explicit project/type/destination form. Available archives
+link directly to Restore; duplicate recovery sources are removed and mode-specific fields
+and confirmations guide recovery. History and Diagnostics group the existing tools.
+Administrators manage folder/SMB/USB destinations in Storages and encrypted application
+export/import in Settings → Time Machine data transfer. See [storage setup and limits](docs/storages.md).
+Physical SMB/USB and ARM64 acceptance testing remains pending. Screenshots below show
+0.7.7; navigation has been reorganized in 0.7.8.
+
 ## Install and use
 
 Download the Linux installer from [GitHub Releases](https://github.com/Oleksandr50/Project-Time-Machine/releases).
@@ -14,8 +24,8 @@ Verify its checksum, extract it and open the extracted directory:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf project-time-machine-0.7.7-linux.tar.gz
-cd project-time-machine-0.7.7
+tar -xzf project-time-machine-0.7.8-linux.tar.gz
+cd project-time-machine-0.7.8
 ```
 
 From the extracted installer or a cloned source checkout, run as your normal Linux user:

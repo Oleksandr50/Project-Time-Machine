@@ -7,7 +7,7 @@ import re
 import shutil
 import stat
 import tempfile
-from .filesystem import open_directory, inside
+from .filesystem import open_directory, inside, private_origin
 from . import projects
 
 CHUNK = 1024 * 1024
@@ -36,9 +36,14 @@ def private_dir(path):
     path=Path(path)
     # Create each component through its parent FD, never through a swapped symlink.
     if not path.is_absolute() or '..' in path.parts:raise BackupError('unsafe_path')
-    fd=os.open(path.anchor,os.O_RDONLY|os.O_DIRECTORY)
+    origin=private_origin(path)
+    if origin is not None:
+        with open_directory(Path('/proc/self/fd')/path.parts[4]) as root:fd=os.dup(root)
+        parts=path.parts[5:]
+    else:
+        fd=os.open(path.anchor,os.O_RDONLY|os.O_DIRECTORY);parts=path.parts[1:]
     try:
-        for part in path.parts[1:]:
+        for part in parts:
             try:os.mkdir(part,mode=0o700,dir_fd=fd)
             except FileExistsError:pass
             child=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)

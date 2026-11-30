@@ -1,36 +1,30 @@
-# Publication preparation — 0.7.5
+# Publication checks — 0.7.8
 
-Date: 2026-11-16. Author/copyright holder: Oleksandr, © 2026 Oleksandr.
+Author and copyright holder: Oleksandr, © 2026 Oleksandr.
 Public contact: omtimemachineom@gmail.com.
 
-The owner-provided Project Time Machine Non-Commercial License 1.0 is used in LICENSE.
-Only an explicit Author line and text-file newline normalization were added to the
-supplied text. The prior proposed project license is not included. Original third-party
-license and NOTICE bytes are preserved, with attribution separate from project ownership.
+The Project Time Machine Non-Commercial License 1.0, attribution and original
+third-party notices are retained. Dependency pins and the third-party inventory
+are unchanged; no binary dependencies, virtual environments or OS images are bundled.
 
-The dependency review covers 23 runtime and three additional development packages,
-using the pinned wheel metadata and upstream notices. Versions and license expressions
-are recorded in third_party/dependency-inventory.json and THIRD_PARTY_NOTICES.md.
-Certifi retains MPL-2.0 terms; no third-party package is relicensed as non-commercial.
-Native binary subcomponents, OS images and tools need a separate inventory if binary
-releases are later distributed. No binary dependencies or images are bundled here.
+The public source inventory is defined by `app/release.py`. Build the Linux installer
+with `python -B scripts/build_linux_installer.py --output /absolute/output`.
+The output directory must not already exist. The manifest records each payload
+file's SHA-256; rebuilding the same source is deterministic. Runtime code must
+match the checked source, and attribution/license files must match byte for byte.
+Documentation changes require rebuilding the installer.
 
-Public preparation changes only attribution, licensing, documentation, public packaging
-inventories and removal of private historical-fixture paths from public test stubs.
-Application runtime logic is preserved from 0.7.5. Existing source and installed copies
-are not modified. No functional, integration, browser or deployment tests are rerun.
+Before publishing, run the public tests, installation verification, whitespace
+check, and `python -B scripts/build_release.py --scan . --history`. Review local
+Markdown links and ensure the package has no user databases, archives, keys,
+credentials, logs or private checkpoints. Secret-pattern scanning is heuristic;
+it does not establish that every possible secret format is recognizable.
 
-Checks for this preparation are limited to file inventory, license coverage, preserved
-notice hashes, Python/shell syntax, local documentation links, packaging manifest,
-known secret patterns and forbidden runtime artifacts. These checks are heuristic and
-do not establish that every possible secret format is recognizable.
+GitHub Actions checks Python 3.11, 3.12 and 3.13 plus executable mocked PowerShell
+scenarios. Publish the version tag and Release only after the commit's checks pass.
+Upload the Linux archive and SHA256SUMS, then verify the downloaded asset hash.
+Keep previous releases unchanged. Physical SMB/USB, ARM64 and real Windows tests
+are separate hardware acceptance work; do not describe mocked checks as those tests.
 
-The repository is initialized locally on main with no imported development history,
-no remote and no publication. Files are staged for owner review; no initial commit is
-created automatically. All staged blobs and other locally present Git blobs are checked.
-After future changes or commits, repeat the secret/history scan before publication.
-
-Remaining publication decisions: choose the GitHub owner/repository name and explicitly
-authorize publication. No GitHub URL or support response-time promise is invented.
-Keep third-party review current when dependency pins change. The chosen license remains
-Source-Available Non-Commercial; commercial permission is requested by email.
+Commercial use requires prior written permission. Keep third-party review current
+when dependency pins change; third-party components retain their own license terms.

@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased — Windows/WSL2 launchers
+## 0.7.8 — predictable backup, recovery and storage navigation
+
+- Open one explicit backup form from every UI entry; show the queued project's destination.
+- Separate global and project overviews, retain the current section when switching projects, preserve safe form drafts and warn before leaving unsaved changes.
+- Group history and diagnostics, split backup copies/jobs/schedule/policy into tabs, and use one archive catalog with Restore links and technical details.
+- Separate project creation/editing; guide allowed-root selection and keep validation errors with entered values.
+- Guide folder/SMB/USB setup by type; probe saved folders and distinguish unverified, unavailable and disabled storage. Move encrypted export/import to Settings → Data transfer.
+- Deduplicate recovery sources, separate safety copies, require source selection and adapt restore fields and confirmation to the actual plan.
+- Translate all new labels in English, Russian, Polish and Ukrainian; retain legacy API routes, data, access checks and restore confirmations.
+- Add saved folder/SMB/USB destinations for manual and scheduled backups, mount identity checks and an optional constrained mount service.
+- Add encrypted portable metadata export/import with SQLite Backup API, path mapping and checked rollback checkpoints. Project archives, CAS and encryption keys must be transferred separately.
+- Storage support upgrades the public 0.7.7 registry/history schemas to 6/5 through checked migrations. The UI improvements require no further schema change.
+
+### Windows/WSL2 launchers (included)
 
 - Align install/start paths with the Linux installer, support a shared custom prefix and preserve the existing port during updates.
 - Validate the exact Ubuntu distribution, WSL2 and non-root Linux account; retain Linux diagnostics and open the browser only after successful startup/status.

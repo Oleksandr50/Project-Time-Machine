@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>{{ t('storage.import') }}</h1><p class="notice danger">{{ t('storage.import_warning') }}</p><p class="notice warning">{{ t('storage.separate_archives') }}</p>
+<form method="post" action="/settings/storages/import-confirm" class="form-grid">{{ m.csrf() }}<input type="hidden" name="plan_id" value="{{ plan_id }}">
+{% for project in plan.manifest.projects %}<label>{{ project.name }} · {{ project.path }}<input name="project_{{ project.id }}" value="{{ project.path }}" required></label>{% endfor %}
+{% for storage in plan.manifest.storages %}<label>{{ storage.name }} · {{ storage.path }}<input name="storage_{{ storage.id }}" placeholder="{{ storage.path }}"></label>{% endfor %}
+<label>{{ t('storage.import_confirm') }}<input name="confirmation" pattern="IMPORT" required></label>{{ m.password('export_password','storage.export_password') }}{{ m.password('current_password','auth.current') }}<button class="btn danger">{{ t('storage.import') }}</button></form></section>{% endblock %}

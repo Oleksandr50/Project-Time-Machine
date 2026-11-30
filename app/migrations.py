@@ -135,9 +135,24 @@ CREATE TABLE audit_review_events(id INTEGER PRIMARY KEY, fingerprint TEXT NOT NU
 """)
 
 
-MIGRATIONS = {'registry': [(1,'universal-projects',registry_v1),(2,'authorization',registry_v2),(3,'interface-preferences',registry_v3),(4,'durable-backup-jobs',registry_v4),(5,'restore-journal',registry_v5)],
+def registry_v6(conn):
+    statements(conn,"""
+CREATE TABLE storage_roots(path TEXT PRIMARY KEY);
+CREATE TABLE storage_targets(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('folder','smb','usb')), path TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', volume_uuid TEXT NOT NULL DEFAULT '', subpath TEXT NOT NULL DEFAULT '', identity TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)), created_at TEXT NOT NULL);
+ALTER TABLE storage_targets ADD COLUMN broker_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN storage_id INTEGER REFERENCES storage_targets(id);
+ALTER TABLE job_schedules ADD COLUMN storage_id INTEGER REFERENCES storage_targets(id);
+""")
+
+
+def history_v5(conn):
+    conn.execute('ALTER TABLE backups ADD COLUMN storage_id INTEGER')
+    conn.execute("ALTER TABLE backups ADD COLUMN storage_relpath TEXT NOT NULL DEFAULT ''")
+
+
+MIGRATIONS = {'registry': [(1,'universal-projects',registry_v1),(2,'authorization',registry_v2),(3,'interface-preferences',registry_v3),(4,'durable-backup-jobs',registry_v4),(5,'restore-journal',registry_v5),(6,'storage-targets',registry_v6)],
               'history': [(1,'legacy-history',lambda c: statements(c,HISTORY_SCHEMA)),
-                          (2,'snapshot-content-status',history_v2),(3,'verified-backup-points',history_v3),(4,'explainable-analysis',history_v4)]}
+                          (2,'snapshot-content-status',history_v2),(3,'verified-backup-points',history_v3),(4,'explainable-analysis',history_v4),(5,'storage-references',history_v5)]}
 
 
 @contextmanager

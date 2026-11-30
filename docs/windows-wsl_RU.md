@@ -6,8 +6,8 @@ Windows EXE-сборки нет. Docker и Python для Windows не нужны
 Эта инструкция относится к исправленной копии исходников с файлом
 `scripts/windows-wsl.ps1`. Скачайте [исходники ветки main](https://github.com/Oleksandr50/Project-Time-Machine/archive/refs/heads/main.zip)
 или клонируйте репозиторий. Сохраните структуру каталогов целиком. Исходники тега
-v0.7.7 предшествуют этим исправлениям: выбирайте main, а не архив исходников тега. Linux-архив
-`project-time-machine-0.7.7-linux.tar.gz` не содержит Windows-скриптов.
+v0.7.8 предшествуют этим исправлениям: выбирайте main, а не архив исходников тега. Linux-архив
+`project-time-machine-0.7.8-linux.tar.gz` не содержит Windows-скриптов.
 
 ## 1. Установите WSL2 и Ubuntu
 

@@ -68,7 +68,7 @@ class DeploymentTests(stage2.AuthFixture):
 
     def test_rehearsal_detects_changed_values_even_when_counts_match(self):
         self.point();before=maintenance.checksum(self.project_cfg.db_path)
-        steps=[*migrations.MIGRATIONS['history'],(5,'bad-update',lambda c:c.execute("UPDATE snapshots SET description='changed without row count change'"))]
+        steps=[*migrations.MIGRATIONS['history'],(migrations.MIGRATIONS['history'][-1][0]+1,'bad-update',lambda c:c.execute("UPDATE snapshots SET description='changed without row count change'"))]
         with patch.dict(migrations.MIGRATIONS,{'history':steps}):
             with self.assertRaisesRegex(ValueError,'old rows'):maintenance.rehearse(self.root/'checkpoint')
         self.assertEqual(maintenance.checksum(self.project_cfg.db_path),before)
@@ -98,7 +98,7 @@ class DeploymentTests(stage2.AuthFixture):
             maintenance.checkpoint(cfg,self.root/'old-checkpoint');maintenance.rehearse(self.root/'old-checkpoint');maintenance.migrate_checked(cfg,self.root/'old-checkpoint')
         with closing(sqlite3.connect(database)) as c:
             self.assertEqual(c.execute('SELECT id,description,content_status FROM snapshots').fetchall(),[(37,'retained','metadata_only')])
-            self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],4)
+            self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],migrations.MIGRATIONS['history'][-1][0])
 
     def test_startup_refuses_interrupted_update_and_keeps_data(self):
         prefix=self.root/'managed';(prefix/'state').mkdir(parents=True,mode=0o700)

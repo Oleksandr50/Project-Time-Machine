@@ -15,8 +15,15 @@ PROJECT_WRITE={'/actions/analyze','/actions/backup','/actions/verify','/actions/
 PROJECT_ADMIN={'/projects/add','/projects/edit','/projects/remove','/backups/policy','/backups/schedule','/backups/protect','/backups/cleanup'}
 PROJECT_ADMIN.update(('/projects/delete-preview','/projects/delete','/backups/delete-preview','/backups/delete'))
 GLOBAL_WRITE.update(('/projects/delete-preview','/projects/delete'))
+GLOBAL_READ.add('/settings/storages')
+GLOBAL_READ.update(('/settings/storages/browse','/projects/browse','/settings/transfers'))
+GLOBAL_READ.add('/settings/storages/import-status')
+GLOBAL_WRITE.add('/settings/storages/usb')
+GLOBAL_WRITE.update(('/settings/storages/import-preview','/settings/storages/import-confirm'))
+GLOBAL_WRITE.update(('/settings/storages/add','/settings/storages/root','/settings/storages/probe','/settings/storages/update','/settings/storages/smb','/settings/storages/connect','/settings/storages/disconnect','/settings/storages/export'))
 PROJECT_RESTORE={'/restore/preview','/restore/confirm','/restore/recovery-preview'}
 PROJECT_READ.update(('/restore/preview','/audit/export'))
+PROJECT_READ.add('/restore/browse')
 PROXY_HEADERS={'forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto','x-real-ip'}
 
 
@@ -123,10 +130,12 @@ async def gate(request,call_next):
             if not security.valid_csrf(request.state.csrf_token,submitted):raise auth.AuthError(403,'Защитный токен отсутствует или устарел')
         if path in PUBLIC:return finish(request,await call_next(request))
         user=request.state.user
-        if (path.startswith('/admin/') or path in PROJECT_ADMIN) and user['role']!='administrator':
+        if (path.startswith(('/admin/','/settings/storages','/settings/transfers')) or path in PROJECT_ADMIN) and user['role']!='administrator':
             raise auth.AuthError(403,'Требуется роль Administrator')
         if path in PROJECT_WRITE and user['role'] not in ('administrator','operator'):
             raise auth.AuthError(403,'Viewer может только просматривать проекты')
+        if request.method=='POST' and (projects.base_settings.data_dir.parent/'import-reservation.json').exists():
+            raise auth.AuthError(503,'engine.busy')
         if path in GLOBAL_READ|GLOBAL_WRITE:
             ids=auth.visible_ids(user)
             request.state.projects=projects.list_projects(project_ids=ids)

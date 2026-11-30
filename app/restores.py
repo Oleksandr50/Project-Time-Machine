@@ -189,6 +189,7 @@ def confirm(user,raw,preview_id,token,acknowledge,word):
     opid=uuid.uuid4().hex
     with projects.registry() as conn:
         conn.execute('BEGIN IMMEDIATE')
+        if (projects.base_settings.data_dir.parent/'import-reservation.json').exists():raise BackupError('busy')
         current=actor(conn,user['digest'],cfg.project_id)
         if conn.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]>=100:
             raise BackupError('queue_full')

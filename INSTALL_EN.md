@@ -1,4 +1,11 @@
-# Project Time Machine 0.7.7 — Linux
+# Project Time Machine 0.7.8 — Linux
+
+
+Create backup opens a form to select the project, type and destination. Available
+archives have a Restore action. Schedules and retention have their own backup tabs.
+History groups snapshots, changes, comparison and files; Diagnostics groups code,
+audit, logs and SQLite. Administrators manage destinations in Storages. Application
+export/import is under Settings → Time Machine data transfer.
 
 ## Install
 
@@ -8,8 +15,8 @@ normal user, without sudo. Existing uv-managed Python is detected automatically.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.7-linux.tar.gz
-cd project-time-machine-0.7.7
+tar -xzf project-time-machine-0.7.8-linux.tar.gz
+cd project-time-machine-0.7.8
 ./install.sh
 ```
 

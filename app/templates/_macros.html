@@ -9,7 +9,7 @@
 <label>{{ t('settings.scale') }}<select name="scale">{% for value in range(80,141,10) %}<option value="{{ value }}" {% if value==scale %}selected{% endif %}>{{ value }}%</option>{% endfor %}</select></label><button class="btn" type="submit">{{ t('common.save') }}</button></form>{% endmacro %}
 {% macro operations(snapshot=false,backup=false,comment=false) %}{% if request.state.user.role in ('administrator','operator') and request.state.project %}<div class="actions">
 {% if snapshot %}<form method="post" action="{{ url('/actions/analyze') }}">{{ csrf() }}<label {% if not comment %}hidden{% endif %}>{{ t('common.description') }}<input name="description" maxlength="200" placeholder="{{ t('common.description') }}" {% if not comment %}disabled{% endif %}></label><button class="btn primary" type="submit"><span>+</span>{{ t('snapshots.create') }}</button></form>{% endif %}
-{% if backup %}<form method="post" action="{{ url('/actions/backup') }}">{{ csrf() }}<button class="btn" type="submit">{{ t('backup.create') }}</button></form>{% endif %}</div>{% endif %}{% endmacro %}
+{% if backup %}<a class="btn" href="{{ url('/backups',section='create') }}">{{ t('backup.create') }}</a>{% endif %}</div>{% endif %}{% endmacro %}
 {% macro table_filters(table,snapshots=none,snapshot_id=none,filters=none,show_prefix=false,compare=false) %}
 <form method="get" class="filters" data-filters>{{ scope() }}{% if section is defined %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
 {% if compare %}<input type="hidden" name="a" value="{{ a_id }}"><input type="hidden" name="b" value="{{ b_id }}">{% endif %}
@@ -27,12 +27,12 @@
 {% if filters %}<label>{{ t('common.filter') }}<select name="kind"><option value="">{{ t('common.all') }}</option>{% for value,key in filters %}<option value="{{ value }}" {% if table.filter_value==value %}selected{% endif %}>{{ t(key) }}</option>{% endfor %}</select></label>{% endif %}
 {% if show_prefix %}<label>{{ t('files.prefix') }}<input name="prefix" value="{{ request.query_params.get('prefix','') }}" maxlength="500"></label>{% endif %}
 <label>{{ t('common.sort') }}<select name="sort">{% for c in table.columns %}<option value="{{ c.key }}" {% if c.key==table.sort %}selected{% endif %}>{{ t(c.label) }}</option>{% endfor %}</select></label>
-<label>{{ t('common.sort') }}<select name="order"><option value="asc" {% if table.order=='asc' %}selected{% endif %}>{{ t('common.asc') }}</option><option value="desc" {% if table.order=='desc' %}selected{% endif %}>{{ t('common.desc') }}</option></select></label>
+<label>{{ t('ux.order') }}<select name="order"><option value="asc" {% if table.order=='asc' %}selected{% endif %}>{{ t('common.asc') }}</option><option value="desc" {% if table.order=='desc' %}selected{% endif %}>{{ t('common.desc') }}</option></select></label>
 <label>{{ t('common.per_page') }}<select name="per_page">{% for n in [10,25,50,100] %}<option {% if n==table.per_page %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
 <button type="submit" class="btn primary">{{ t('common.apply') }}</button><a class="btn" href="{{ url(request.url.path, snapshot_id=snapshot_id if snapshot_id else none, a=a_id if compare else none, b=b_id if compare else none) }}">{{ t('common.reset') }}</a></form>
 {% endmacro %}
 {% macro data_table(table,snapshot_id=none) %}
-{% set chosen=request.query_params.get('columns','').split(',') %}
+{% set chosen=request.query_params.get('columns','').split(',') if request.query_params.get('columns') else table.default_visible if table.default_visible is defined else [''] %}
 <section class="table-card" data-table data-table-key="{{ request.url.path }}-{{ table.columns[0].key }}">
 <div class="table-toolbar"><span class="muted">{{ t('common.results',total=table.total) }}</span><details class="column-picker"><summary>{{ t('common.columns') }}</summary><div>{% for c in table.columns %}<label><input type="checkbox" data-column-toggle="{{ c.key }}" {% if chosen==[''] or c.key in chosen %}checked{% endif %}>{{ t(c.label) }}</label>{% endfor %}</div></details></div>
 <div class="table-scroll{% if request.url.path=='/backups' %} archive-table{% endif %}" {% if request.url.path=='/backups' %}data-visible-limit="5"{% endif %} tabindex="0" role="region" aria-label="{{ t(title_key or 'common.results',total=table.total) }}"><table class="table"><thead><tr>{% for c in table.columns %}<th scope="col" data-column="{{ c.key }}" {% if chosen!=[''] and c.key not in chosen %}hidden{% endif %}><a href="{{ page_url(sort=c.key,order='asc' if table.sort!=c.key or table.order=='desc' else 'desc',page=1) }}">{{ t(c.label) }}{% if table.sort==c.key %} {{ '↑' if table.order=='asc' else '↓' }}{% endif %}</a></th>{% endfor %}</tr></thead><tbody>
@@ -41,7 +41,7 @@
 {% elif c.kind=='path' %}{{ text(v|redact if c.key=='signature' else v) }}
 {% elif c.kind=='bytes' %}<span class="tabular">{{ v|bytes }}</span>
 {% elif c.kind=='number' %}<span class="tabular">{{ v if v is not none and not (row.get('backup_point_id') and c.key in ['functions_count','classes_count']) else '—' }}</span>
-{% elif c.kind=='date' %}<time class="date" title="{{ v or '' }}">{{ (v or '—')|replace('T',' ')|compact(22) }}</time>
+{% elif c.kind=='date' %}<time class="date" title="{{ v or '' }}">{{ v|display_date }}</time>
 {% elif c.kind=='epoch' %}<time class="date">{{ v|utc }}</time>
 {% elif c.kind=='role' %}{{ t('role.' ~ v) }}
 {% elif c.kind=='enabled' %}{{ badge('active' if v else 'disabled') }}
@@ -58,9 +58,11 @@
 {% elif c.kind=='entity' %}{{ t('entity.' ~ v) }}
 {% elif c.kind=='audit_category' %}{{ t('audit.category.' ~ v) }}
 {% elif c.kind=='change' %}{{ badge(v,'compare.') }}
-{% elif c.kind=='backup_actions' %}<div class="archive-actions">{% if v %}<a class="btn small" href="{{ url('/backups/download',id=v) }}">{{ t('backup.download') }}</a>{% endif %}{% if request.state.user.role=='administrator' %}<form method="post" action="{{ url('/backups/delete-preview') }}">{{ csrf() }}<input type="hidden" name="archive_id" value="{{ row.id }}"><button class="btn small danger-ghost">{{ t('delete.archive') }}</button></form>{% endif %}</div>
+{% elif c.kind=='backup_actions' %}<div class="archive-actions">{% if row.point_id and row.state=='available' and row.availability=='Available' %}<a class="btn small primary" href="{{ url('/restore',source='point:' ~ row.point_id) }}">{{ t('nav.restore') }}</a>{% elif not row.point_id and row.availability=='Available' %}<a class="btn small primary" href="{{ url('/restore',source='legacy:' ~ row.id) }}">{{ t('nav.restore') }}</a>{% endif %}{% if v %}<a class="btn small" href="{{ url('/backups/download',id=v) }}">{{ t('backup.download') }}</a>{% endif %}{% if request.state.user.role=='administrator' %}<form method="post" action="{{ url('/backups/delete-preview') }}">{{ csrf() }}<input type="hidden" name="archive_id" value="{{ row.id }}"><button class="btn small danger-ghost">{{ t('delete.archive') }}</button></form>{% endif %}</div>
 {% elif c.kind=='download' %}{% if v %}<a class="btn small" href="{{ url('/backups/download',id=v) }}">{{ t('backup.download') }}</a>{% else %}—{% endif %}
 {% elif c.kind=='file_link' %}<div class="copy-value"><a class="truncate mono" title="{{ v }}" href="{{ url('/file',snapshot_id=snapshot_id,path=v) }}">{{ v|compact(55) }}</a><button type="button" class="icon-button" data-copy="{{ v }}" aria-label="{{ t('common.copy') }}">⧉</button></div>
+{% elif c.kind=='project_actions' %}<div class="actions">{% if request.state.user.role=='administrator' %}<a class="btn small" href="/projects?edit={{ row.id }}">{{ t('projects.edit') }}</a>{% if row.enabled %}<form method="post" action="/projects/remove" data-confirm="{{ t('projects.confirm') }}">{{ csrf() }}<input type="hidden" name="project_id" value="{{ row.id }}"><button class="btn small danger-ghost">{{ t('projects.disable') }}</button></form>{% else %}<form method="post" action="/projects/add">{{ csrf() }}<input type="hidden" name="path" value="{{ row.path }}"><button class="btn small">{{ t('projects.reattach') }}</button></form><form method="post" action="/projects/delete-preview">{{ csrf() }}<input type="hidden" name="project_id" value="{{ row.id }}"><button class="btn small danger-ghost">{{ t('delete.project') }}</button></form>{% endif %}{% endif %}</div>
+{% elif c.kind=='backup_details' %}{{ backup_details(row) }}
 {% elif c.kind=='project_link' %}<a class="project-name" href="{{ url('/',project_id=row.id) }}">{{ v }}</a>
 {% elif c.kind=='compare_link' %}<a class="truncate mono" title="{{ v }}" href="{{ url('/compare/text',a=a_id,b=b_id,path=v) }}">{{ v|compact(55) }}</a>
 {% elif c.kind=='log_link' %}<a class="truncate mono" title="{{ v }}" href="{{ url('/logs/view',path=v) }}">{{ v|compact(55) }}</a>
@@ -70,16 +72,18 @@
 {% elif c.kind=='audit_message' %}<span class="wrap-text">{{ v|localize|redact }}</span><details class="audit-explanation"><summary>{{ t('common.details') }}</summary><h4>{{ t('audit.why') }}</h4><p class="wrap-text">{{ row.why|localize|redact }}</p><h4>{{ t('audit.fix') }}</h4><p class="wrap-text">{{ row.fix|localize|redact }}</p></details>
 {% elif c.kind=='audit_status' %}{{ t('audit.' ~ v) }}
 {% elif c.kind=='audit_review' %}{% if request.state.user.role in ('administrator','operator') %}<form method="post" action="{{ url('/audit/review') }}">{{ csrf() }}<input type="hidden" name="snapshot_id" value="{{ row.snapshot_id }}"><input type="hidden" name="fingerprint" value="{{ v }}"><input type="hidden" name="status" value="{{ 'open' if row.review_status=='false_positive' else 'false_positive' }}"><button class="btn small">{{ t('audit.reopen' if row.review_status=='false_positive' else 'audit.mark_false') }}</button></form>{% else %}—{% endif %}
-{% else %}<span class="wrap-text">{{ v if v is not none and v != '' else '—' }}</span>{% endif %}</td>{% endfor %}</tr>
+{% else %}<span class="wrap-text">{{ t('ux.other') if c.key=='category' and v=='other' else v if v is not none and v != '' else '—' }}</span>{% endif %}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ table.columns|length }}" class="empty-cell">{{ t('common.no_results') }}</td></tr>{% endfor %}
 </tbody></table></div>
 <nav class="pagination" aria-label="{{ t('common.page',page=table.page,pages=table.pages) }}"><span class="muted">{{ t('common.page',page=table.page,pages=table.pages) }}</span><div>{% if table.page>1 %}<a class="btn" rel="prev" href="{{ page_url(page=table.page-1) }}">← {{ t('common.previous') }}</a>{% endif %}{% if table.page<table.pages %}<a class="btn" rel="next" href="{{ page_url(page=table.page+1) }}">{{ t('common.next') }} →</a>{% endif %}</div></nav></section>
 {% endmacro %}
 {% macro project_form(project=none) %}<form method="post" action="{{ url('/projects/edit') if project else '/projects/add' }}" class="form-grid">{{ csrf() }}
 {% if project %}<input type="hidden" name="project_id" value="{{ project.id }}">{% endif %}
-<label>{{ t('common.name') }}<input name="name" value="{{ project.name if project else '' }}" maxlength="200" {% if project %}required{% endif %}></label><label>{{ t('common.category') }}<input name="category" value="{{ project.category if project else 'other' }}" maxlength="80" required></label>
-<label class="span-all">{{ t('common.description') }}<textarea name="description" maxlength="4000" rows="2">{{ project.description if project else '' }}</textarea></label>
-{% if not project %}<label class="span-all">{{ t('projects.absolute') }}<input name="path" placeholder="/srv/projects/my-project" required></label>{% else %}
+<label>{{ t('common.name') }}<input name="name" value="{{ form_values.get('name',project.name if project else '') }}" maxlength="200" {% if project %}required{% endif %}></label><label>{{ t('common.category') }}<input name="category" value="{{ form_values.get('category',project.category if project else 'other') }}" maxlength="80" required></label>
+<label class="span-all">{{ t('common.description') }}<textarea name="description" maxlength="4000" rows="2">{{ form_values.get('description',project.description if project else '') }}</textarea></label>
+{% if not project %}<p class="span-all">{{ t('ux.allowed_sources') }}: {% for root in source_roots|default([]) %}{{ root }}{{ ', ' if not loop.last }}{% endfor %} <a class="btn small" data-preserve-draft href="/projects/browse">{{ t('ux.browse') }}</a></p><label class="span-all">{{ t('projects.absolute') }}<input name="path" value="{{ form_values.get('path',request.query_params.get('folder','')) }}" placeholder="{{ source_roots[0] if source_roots is defined and source_roots else '~/projects' }}" required><small>{{ t('ux.server_path') }}</small></label>{% else %}
 <label class="span-all">{{ t('projects.exclusions') }}<textarea name="exclusions" rows="6">{{ project.exclusion_rules|join('\n') }}</textarea></label><p class="muted span-all">{{ t('projects.exclusions_hint') }}</p>
 {% for key in ['python_analysis','analyze_archived','analyze_generated','analyze_dependencies'] %}<label class="check"><input type="checkbox" name="{{ key }}" {% if project.scan_settings.get(key,key=='python_analysis') %}checked{% endif %}>{{ t('projects.' ~ key) }}</label>{% endfor %}
 {% endif %}<div class="span-all"><button class="btn primary" type="submit">{{ t('common.save') if project else t('projects.add') }}</button></div></form>{% endmacro %}
+
+{% macro backup_details(row) %}{% include 'backup_details.html' %}{% endmacro %}

@@ -36,13 +36,16 @@ def allowed(conn,actor_id,pid,admin=False,version=None):
     return user['role']=='administrator' or user['role']=='operator' and conn.execute('SELECT 1 FROM project_access WHERE user_id=? AND project_id=?',(actor_id,pid)).fetchone() is not None
 
 
-def enqueue(pid,actor,task='backup',kind='full',description='',point_id=None,conn=None,schedule=None,scheduled_for=None):
+def enqueue(pid,actor,task='backup',kind='full',description='',point_id=None,conn=None,schedule=None,scheduled_for=None,storage_id=None):
     if os.name!='posix':raise BackupError('platform')
     if task not in TASKS or kind not in ('full','incremental','checkpoint') or len(description)>4000:raise BackupError('policy')
     if task=='verify' and point_id is not None and (len(point_id)!=32 or any(c not in '0123456789abcdef' for c in point_id)):raise BackupError('policy')
     if conn is None:
-        with projects.registry() as c:return enqueue(pid,actor,task,kind,description,point_id,c,schedule,scheduled_for)
+        with projects.registry() as c:return enqueue(pid,actor,task,kind,description,point_id,c,schedule,scheduled_for,storage_id)
+    if not conn.in_transaction:conn.execute('BEGIN IMMEDIATE')
+    if (projects.base_settings.data_dir.parent/'import-reservation.json').exists():raise BackupError('busy')
     if not allowed(conn,actor,pid,admin=task=='retention'):raise BackupError('access')
+    if storage_id is not None and not conn.execute('SELECT 1 FROM storage_targets WHERE id=? AND enabled=1',(storage_id,)).fetchone():raise BackupError('storage_unavailable')
     user=conn.execute('SELECT auth_version FROM users WHERE id=?',(actor,)).fetchone()
     if not conn.execute('SELECT 1 FROM projects WHERE id=? AND enabled=1',(pid,)).fetchone():raise BackupError('access')
     # Limit pending work per project and globally to avoid an unbounded authenticated queue.
@@ -51,6 +54,7 @@ def enqueue(pid,actor,task='backup',kind='full',description='',point_id=None,con
     jid=uuid.uuid4().hex
     conn.execute("INSERT INTO jobs(id,project_id,actor_id,actor_version,task,kind,description,point_id,state,created_at,schedule_id,scheduled_for) VALUES(?,?,?,?,?,?,?,?,'queued',?,?,?)",
                  (jid,pid,actor,user['auth_version'],task,kind,description,point_id,time.time(),schedule,scheduled_for))
+    conn.execute('UPDATE jobs SET storage_id=? WHERE id=?',(storage_id,jid))
     return jid
 
 
@@ -97,13 +101,15 @@ def polled_jobs(pid):
     return list(rows.values())
 
 
-def schedule(pid,actor,task,kind,interval,enabled,conn=None):
+def schedule(pid,actor,task,kind,interval,enabled,conn=None,storage_id=None):
     if task not in TASKS or kind not in ('full','incremental') or interval not in (86400,604800):raise BackupError('policy')
     if conn is None:
-        with projects.registry() as c:return schedule(pid,actor,task,kind,interval,enabled,c)
+        with projects.registry() as c:return schedule(pid,actor,task,kind,interval,enabled,c,storage_id)
     if not allowed(conn,actor,pid,admin=True):raise BackupError('access')
+    if storage_id is not None and not conn.execute('SELECT 1 FROM storage_targets WHERE id=? AND enabled=1',(storage_id,)).fetchone():raise BackupError('storage_unavailable')
     conn.execute('INSERT INTO job_schedules(project_id,actor_id,task,kind,interval_seconds,next_run,enabled) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project_id,task) DO UPDATE SET actor_id=excluded.actor_id,kind=excluded.kind,interval_seconds=excluded.interval_seconds,next_run=excluded.next_run,enabled=excluded.enabled',
                  (pid,actor,task,kind,interval,time.time()+interval,int(bool(enabled))))
+    conn.execute('UPDATE job_schedules SET storage_id=? WHERE project_id=? AND task=?',(storage_id,pid,task))
 
 
 def due(now=None):
@@ -114,9 +120,9 @@ def due(now=None):
         for s in rows:
             existing=conn.execute('SELECT 1 FROM jobs WHERE schedule_id=? AND scheduled_for=?',(s['id'],s['next_run'])).fetchone()
             if not existing:
-                try:enqueue(s['project_id'],s['actor_id'],s['task'],s['kind'],conn=conn,schedule=s['id'],scheduled_for=s['next_run'])
+                try:enqueue(s['project_id'],s['actor_id'],s['task'],s['kind'],conn=conn,schedule=s['id'],scheduled_for=s['next_run'],storage_id=s['storage_id'])
                 except BackupError as exc:
-                    if exc.code=='queue_full':continue
+                    if exc.code in ('queue_full','busy'):continue
                     conn.execute('UPDATE job_schedules SET enabled=0 WHERE id=?',(s['id'],));continue
             # Collapse missed intervals to one run, advance from the original UTC grid.
             advance=int((now-s['next_run'])//s['interval_seconds'])+1
@@ -161,7 +167,7 @@ def execute(jid,stop=None):
         progress.tick(force=True)
         if item['task']=='backup':
             result=backups.create(item['kind'],item['description'],item['actor_id'],jid,progress.tick,progress.update,
-                                  commit_check=lambda:progress.tick(force=True))['point_id']
+                                  commit_check=lambda:progress.tick(force=True),storage_id=item['storage_id'])['point_id']
         elif item['task']=='verify':
             if item['point_id']:backups.verify(item['point_id'],progress.tick)
             else:
@@ -183,7 +189,8 @@ def execute(jid,stop=None):
         state='cancelled' if error=='cancelled' else ('interrupted' if error in ('shutdown','restore_interrupted') else 'failed')
         if error in ('busy','source_changed','sqlite_unstable') and item['attempts']<2:state='queued'
     except (OSError,sqlite3.DatabaseError) as exc:
-        state='failed';error='io';log_failure(jid,error,exc)
+        import errno
+        state='failed';error='space' if isinstance(exc,OSError) and exc.errno==errno.ENOSPC else 'io';log_failure(jid,error,exc)
     except Exception as exc:
         # Persist no exception text: source contents/credentials must not reach job logs.
         state='failed';error='internal';log_failure(jid,error,exc)

@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>{{ t('storage.import') }}</h1><p>{{ t('storage.import_pending') }}</p><a class="btn" href="{{ url('/settings/storages/import-status',plan_id=plan_id) }}">{{ t('engine.refresh') }}</a><a class="btn" href="/login">{{ t('nav.login') }}</a></section>{% endblock %}

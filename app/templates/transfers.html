@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}<div class="pagehead"><h1>{{ t('ux.transfer') }}</h1><a class="btn" href="/settings">{{ t('common.back') }}</a></div>
+<nav class="section-tabs">{% for section in ['export','import'] %}<a class="btn {% if transfer_section==section %}primary{% endif %}" href="/settings/transfers?section={{ section }}">{{ t('storage.' ~ section) }}</a>{% endfor %}</nav>
+<section class="card" {% if transfer_section!='export' %}hidden{% endif %}><h2>{{ t('storage.export') }}</h2><p class="notice warning">{{ t('storage.separate_archives') }}</p>
+<form method="post" action="/settings/storages/export" class="form-grid">{{ m.csrf() }}<label>{{ t('storage.destination') }}<select name="storage_id">{% for storage in storages if storage.enabled %}<option value="{{ storage.id }}">{{ storage.name }}</option>{% endfor %}</select></label>
+{{ m.password('export_password','storage.export_password') }}{{ m.password('current_password','auth.current') }}<button class="btn">{{ t('storage.export') }}</button></form></section>
+<section class="card" {% if transfer_section!='import' %}hidden{% endif %}><h2>{{ t('storage.import') }}</h2><form method="post" action="/settings/storages/import-preview" class="form-grid">{{ m.csrf() }}
+<label>{{ t('ux.import_source') }}<select name="storage_id">{% for storage in storages if storage.enabled %}<option value="{{ storage.id }}">{{ storage.name }}</option>{% endfor %}</select></label>
+<label>{{ t('common.path') }}<input name="relative_path" placeholder="exports/… .ptmx" required></label>{{ m.password('export_password','storage.export_password') }}{{ m.password('current_password','auth.current') }}<button class="btn">{{ t('storage.import') }}</button></form></section>
+{% endblock %}
