@@ -1,4 +1,4 @@
-# Publication checks — 0.7.8
+# Publication checks — 0.7.9
 
 Author and copyright holder: Oleksandr, © 2026 Oleksandr.
 Public contact: omtimemachineom@gmail.com.

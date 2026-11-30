@@ -1,4 +1,4 @@
-# Project Time Machine 0.7.8 — Linux
+# Project Time Machine 0.7.9 — Linux
 
 
 Створення копії спочатку відкриває форму вибору проєкту, типу та сховища. У доступного
@@ -15,8 +15,8 @@ Ubuntu: `sudo apt install python3-venv`. Запускайте інсталято
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.8-linux.tar.gz
-cd project-time-machine-0.7.8
+tar -xzf project-time-machine-0.7.9-linux.tar.gz
+cd project-time-machine-0.7.9
 ./install.sh
 ```
 

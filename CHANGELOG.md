@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9 — writable shared storage and CIFS compatibility
+
+- Allow registered destination directories and archive files with shared POSIX modes and filesystem-mapped ownership; verify actual access instead of requiring 0700/0600 on external storage.
+- Keep strict permissions for local keys, application data and restore staging; scope the permission policy to pinned storage descriptors only.
+- Preserve symlink, traversal, mount replacement, regular-file, archive integrity and dependency checks. External archive deletion uses registered ownership rather than a misleading mapped POSIX UID.
+- Verify Full/Incremental backup, download, alternate-directory restore and encrypted export on a real pre-mounted CIFS share with dir_mode=0755, without remounting or chmod.
+- No database migration. Existing storage records and backup references remain valid.
+
 ## 0.7.8 — predictable backup, recovery and storage navigation
 
 - Open one explicit backup form from every UI entry; show the queued project's destination.

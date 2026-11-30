@@ -1,4 +1,4 @@
-# Project Time Machine 0.7.8 — Linux
+# Project Time Machine 0.7.9 — Linux
 
 
 Create backup opens a form to select the project, type and destination. Available
@@ -15,8 +15,8 @@ normal user, without sudo. Existing uv-managed Python is detected automatically.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.8-linux.tar.gz
-cd project-time-machine-0.7.8
+tar -xzf project-time-machine-0.7.9-linux.tar.gz
+cd project-time-machine-0.7.9
 ./install.sh
 ```
 

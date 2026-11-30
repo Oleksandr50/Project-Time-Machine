@@ -7,7 +7,7 @@ import re
 import shutil
 import stat
 import tempfile
-from .filesystem import open_directory, inside, private_origin
+from .filesystem import open_directory, inside, private_origin, shared_storage_path
 from . import projects
 
 CHUNK = 1024 * 1024
@@ -51,7 +51,7 @@ def private_dir(path):
     finally:os.close(fd)
     with open_directory(path) as fd:
         st=os.fstat(fd)
-        if st.st_uid!=os.geteuid() or st.st_mode & 0o077:
+        if not shared_storage_path(path) and (st.st_uid!=os.geteuid() or st.st_mode & 0o077):
             raise BackupError('storage_permissions')
     return path
 
@@ -67,7 +67,7 @@ def read_private(path):
         fd=os.open(p.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=parent)
         try:
             st=os.fstat(fd)
-            if not stat.S_ISREG(st.st_mode) or st.st_mode&0o077 or st.st_uid!=os.geteuid():raise BackupError('storage_permissions')
+            if not stat.S_ISREG(st.st_mode) or (not shared_storage_path(p) and (st.st_mode&0o077 or st.st_uid!=os.geteuid())):raise BackupError('storage_permissions')
             with os.fdopen(fd,'rb',closefd=False) as stream:yield stream
         finally:os.close(fd)
 

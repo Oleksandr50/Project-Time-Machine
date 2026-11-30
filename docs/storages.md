@@ -11,9 +11,15 @@ remain the source access boundary. Storage roots are a separate administrator-on
 allowlist in the local registry; adding `/mnt` here does not authorize reading
 projects from `/mnt`. Choose Add storage → Server folder, authorize an existing storage root, then browse
 and select a folder under it. Save and test verifies access before reporting success. Registration follows no symbolic links and rejects overlaps with projects,
-configuration, databases, temporary files and application code. A private
+configuration, databases, temporary files and application code. A managed
 `ProjectTimeMachine` directory is created on the destination without changing the
-permissions of existing data. Test verifies write, fsync, read and deletion of a
+permissions of existing data. From 0.7.9, destination folders and archives use the
+filesystem access permissions; POSIX 0700/0600 or ownership by the service account
+are not prerequisites. This supports existing CIFS mounts with fixed mode/UID
+mappings. PTM checks real write/read/delete operations, mount identity and integrity.
+Folder ACLs determine who can read stored copies; enable backup encryption when
+confidentiality from other folder users is needed. Local keys, credentials and
+restore staging retain their private permission checks. Test verifies write, fsync, read and deletion of a
 random temporary file. The settings page shows availability and free space.
 
 Saved destinations appear in manual backup and backup schedule forms. Existing

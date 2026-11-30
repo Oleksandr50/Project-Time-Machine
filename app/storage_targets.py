@@ -177,7 +177,7 @@ def _pinned(row,write=False):
                 os.close(fd);fd=child
                 if fd_mount_id(fd)!=mount_id:raise BackupError('storage_identity')
                 st=os.fstat(fd)
-                with private_fd(fd,Path(row['path'])/row['subpath']/'ProjectTimeMachine',[st.st_dev,st.st_ino]) as path:
+                with private_fd(fd,Path(row['path'])/row['subpath']/'ProjectTimeMachine',[st.st_dev,st.st_ino],shared_storage=True) as path:
                     root_stat=os.fstat(root)
                     def check():
                         if not any(m['id']==mount_id for m in mount_table()):raise BackupError('storage_unavailable')

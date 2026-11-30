@@ -1,4 +1,4 @@
-# Project Time Machine 0.7.8 — Linux
+# Project Time Machine 0.7.9 — Linux
 
 
 Tworzenie kopii otwiera formularz wyboru projektu, typu i magazynu. Dostępna kopia
@@ -15,8 +15,8 @@ użytkownik, bez sudo. Istniejący Python z uv jest wykrywany automatycznie.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.8-linux.tar.gz
-cd project-time-machine-0.7.8
+tar -xzf project-time-machine-0.7.9-linux.tar.gz
+cd project-time-machine-0.7.9
 ./install.sh
 ```
 

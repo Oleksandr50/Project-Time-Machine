@@ -1,4 +1,6 @@
-# Project Time Machine 0.7.8
+# Project Time Machine 0.7.9
+
+Wersja 0.7.9 naprawia kopie do zapisywalnych folderów współdzielonych i zamontowanych CIFS/NAS bez chmod, określonego właściciela POSIX lub ponownego montowania. Kontrole ścieżek, woluminu i integralności pozostają aktywne.
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 

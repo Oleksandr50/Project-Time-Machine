@@ -18,14 +18,21 @@ def private_origin(path):
 
 
 @contextmanager
-def private_fd(fd,canonical,expected):
+def private_fd(fd,canonical,expected,*,shared_storage=False):
     """Internal capability; HTTP paths can never manufacture an entry in this context."""
     owned=os.dup(fd);st=os.fstat(owned)
-    if [st.st_dev,st.st_ino]!=expected or st.st_uid!=os.geteuid() or st.st_mode&0o077:
+    if [st.st_dev,st.st_ino]!=expected or not stat.S_ISDIR(st.st_mode) or (not shared_storage and (st.st_uid!=os.geteuid() or st.st_mode&0o077)):
         os.close(owned);raise ValueError('engine.restore_workspace')
-    token=PRIVATE_FDS.set({**PRIVATE_FDS.get(),str(owned):(owned,Path(canonical))})
+    token=PRIVATE_FDS.set({**PRIVATE_FDS.get(),str(owned):(owned,Path(canonical),shared_storage)})
     try:yield Path('/proc/self/fd')/str(owned)
     finally:PRIVATE_FDS.reset(token);os.close(owned)
+
+
+def shared_storage_path(path):
+    parts=Path(path).parts
+    if parts[:4]!=('/','proc','self','fd') or len(parts)<5:return False
+    capability=PRIVATE_FDS.get().get(parts[4])
+    return bool(capability and capability[2])
 
 
 def inside(path, parent):

@@ -30,6 +30,35 @@ class StorageTests(BackupFixture):
         self.assertNotIn('/proc/',row['archive_path'])
         self.assertFalse(list(path.rglob('.pending-*')))
 
+    def test_shared_directory_and_archive_modes_do_not_require_chmod(self):
+        sid,path=self.target();managed=path/'ProjectTimeMachine';managed.mkdir(mode=0o755);managed.chmod(0o755)
+        self.assertGreater(storage.probe(sid),0)
+        full=self.create(storage_id=sid)
+        from app.storage_targets import archive_path
+        with db.db_conn() as conn:row=dict(conn.execute('SELECT * FROM backups WHERE id=?',(full['backup_id'],)).fetchone())
+        with archive_path(row) as archive:archive.chmod(0o755)
+        self.assertEqual(self.content(full['point_id'],'code.py'),(self.source/'code.py').read_bytes())
+        (self.source/'code.py').write_text('incremental change')
+        child=self.create('incremental',storage_id=sid)
+        self.assertEqual(self.content(child['point_id'],'code.py'),b'incremental change')
+        self.assertEqual(managed.stat().st_mode&0o777,0o755)
+
+    def test_shared_capability_does_not_relax_local_storage_or_restore_workspace(self):
+        from app.filesystem import private_fd,open_directory
+        from app.backup_storage import private_dir,read_private
+        sid,path=self.target();managed=path/'ProjectTimeMachine';managed.mkdir();managed.chmod(0o755)
+        with open_directory(managed) as directory:
+            identity=os.fstat(directory)
+            with self.assertRaisesRegex(ValueError,'restore_workspace'):
+                with private_fd(directory,managed,[identity.st_dev,identity.st_ino]):pass
+        with self.assertRaisesRegex(BackupError,'storage_permissions'):private_dir(managed)
+        local=self.root/'local-secret';local.write_bytes(b'local');local.chmod(0o644)
+        with storage.pinned(sid):
+            with self.assertRaisesRegex(BackupError,'storage_permissions'):
+                with read_private(local):pass
+        with self.assertRaises(OSError):
+            with open_directory('/proc/self/fd/999999/ProjectTimeMachine'):pass
+
     def test_mount_identity_loss_fails_before_creating_data(self):
         sid,path=self.target()
         with patch.object(storage,'mount_table',return_value=[]):

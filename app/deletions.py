@@ -161,7 +161,7 @@ def delete_archive(pid,aid,user,token,confirmation):
         with open_directory(path.parent) as fd:
             try:entry=os.stat(path.name,dir_fd=fd,follow_symlinks=False)
             except FileNotFoundError:entry=None
-            if entry and (not stat.S_ISREG(entry.st_mode) or entry.st_uid!=os.geteuid()):raise ValueError('delete.storage')
+            if entry and (not stat.S_ISREG(entry.st_mode) or (not archive.get('storage_id') and entry.st_uid!=os.geteuid())):raise ValueError('delete.storage')
         consume(token,user,project,archive)
         journal=journal_path(pid,aid);atomic_json(journal,dict(phase='deleting',project_id=pid,archive_id=aid,path=archive['archive_path'],storage_id=archive.get('storage_id')))
         if point:

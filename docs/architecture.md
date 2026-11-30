@@ -1,4 +1,4 @@
-# Architecture — 0.7.8
+# Architecture — 0.7.9
 
 FastAPI serves Jinja2 templates with local CSS/JavaScript and four JSON locale dictionaries.
 No external CDN, embedded font library or vendored frontend package is used.

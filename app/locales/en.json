@@ -31,7 +31,7 @@
   "engine.storage_path": "Directory is not allowed or overlaps project or application data.",
   "engine.storage_identity": "A different volume or share is mounted. Check the storage.",
   "engine.storage_unavailable": "Connect the storage. Archives and history are retained.",
-  "engine.storage_permissions": "Storage and keys must belong to the service user with private permissions (directories 0700, files 0600).",
+  "engine.storage_permissions": "Storage access denied. Check the service account’s access rights. Local application data and keys must remain private.",
   "engine.storage_readonly": "Storage is read only.",
   "engine.storage_io": "Storage write verification failed.",
   "engine.storage_available": "Storage available",

@@ -1,4 +1,6 @@
-# Project Time Machine 0.7.8
+# Project Time Machine 0.7.9
+
+Version 0.7.9 fixes backups to writable shared folders and existing CIFS/NAS mounts without requiring chmod, a specific POSIX owner, or remounting. Path, mount identity and integrity checks remain enforced.
 
 [Русский](README_RU.md) · [Polski](README_PL.md) · [Українська](README_UK.md)
 
@@ -24,8 +26,8 @@ Verify its checksum, extract it and open the extracted directory:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf project-time-machine-0.7.8-linux.tar.gz
-cd project-time-machine-0.7.8
+tar -xzf project-time-machine-0.7.9-linux.tar.gz
+cd project-time-machine-0.7.9
 ```
 
 From the extracted installer or a cloned source checkout, run as your normal Linux user:

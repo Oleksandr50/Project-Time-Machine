@@ -135,6 +135,7 @@ docs/licensing.md
 docs/publication-checks.md
 docs/releases/v0.7.7.md
 docs/releases/v0.7.8.md
+docs/releases/v0.7.9.md
 docs/restore.md
 docs/screenshots/README.md
 docs/screenshots/backups.png

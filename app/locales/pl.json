@@ -31,7 +31,7 @@
   "engine.storage_path": "Katalog jest niedozwolony lub pokrywa się z projektem albo danymi aplikacji.",
   "engine.storage_identity": "Zamontowano inny wolumin lub udział. Sprawdź magazyn.",
   "engine.storage_unavailable": "Podłącz magazyn. Archiwa i historia są zachowane.",
-  "engine.storage_permissions": "Magazyn i klucze muszą należeć do użytkownika usługi i mieć prywatne uprawnienia (katalogi 0700, pliki 0600).",
+  "engine.storage_permissions": "Brak dostępu do magazynu. Sprawdź uprawnienia konta usługi. Lokalne dane aplikacji i klucze muszą pozostać prywatne.",
   "engine.storage_readonly": "Magazyn jest tylko do odczytu.",
   "engine.storage_io": "Weryfikacja zapisu nie powiodła się.",
   "engine.storage_available": "Magazyn dostępny",
