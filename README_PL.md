@@ -1,4 +1,4 @@
-# Project Time Machine 0.7.9
+# Project Time Machine 0.7.10
 
 Wersja 0.7.9 naprawia kopie do zapisywalnych folderów współdzielonych i zamontowanych CIFS/NAS bez chmod, określonego właściciela POSIX lub ponownego montowania. Kontrole ścieżek, woluminu i integralności pozostają aktywne.
 
@@ -14,8 +14,10 @@ Tworzenie kopii otwiera formularz wyboru projektu, typu i magazynu. Archiwum ma 
 przywracania; źródła nie są powielane, a pola zależą od trybu. Historia i diagnostyka
 grupują istniejące narzędzia. Administrator zarządza folderami/SMB/USB w Magazynach,
 a eksportem/importem aplikacji w Ustawieniach. [Magazyny i ograniczenia](docs/storages.md).
-Testy na fizycznym SMB/USB i ARM64 pozostają do wykonania. Zrzuty przedstawiają 0.7.7;
-w 0.7.8 nawigacja jest pogrupowana.
+Na Raspberry Pi 5 z Ubuntu 24.04 ARM64 i Pythonem 3.12.3 sprawdzono instalację,
+ponowną instalację, kopie zapasowe, przywracanie, ponowne uruchomienie i odinstalowanie.
+Testy na fizycznych zasobach SMB/USB pozostają do wykonania. Zrzuty przedstawiają 0.7.7.
+W 0.7.8 uporządkowano nawigację.
 
 ## Instalacja
 
