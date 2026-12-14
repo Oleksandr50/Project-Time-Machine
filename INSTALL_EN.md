@@ -1,4 +1,8 @@
-# Project Time Machine 0.7.9 — Linux
+# Project Time Machine 0.7.10 — Linux
+
+Project Time Machine was originally authored by Oleksandr. Codex prepared the Ubuntu ARM64 documentation and checks. Oleksandr ran the Raspberry Pi 5 tests. The original [non-commercial license](LICENSE) applies.
+
+Raspberry Pi 5 with Ubuntu 24.04 ARM64 and Python 3.12.3 passed installation, backup, restore, reinstall, restart and uninstall. The public suite passed 262 tests and skipped five. Use the same Linux installer on x86-64 and ARM64. Tests on Raspberry Pi OS and physical SMB and USB storage are pending.
 
 
 Create backup opens a form to select the project, type and destination. Available
@@ -15,8 +19,8 @@ normal user, without sudo. Existing uv-managed Python is detected automatically.
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.9-linux.tar.gz
-cd project-time-machine-0.7.9
+tar -xzf project-time-machine-0.7.10-linux.tar.gz
+cd project-time-machine-0.7.10
 ./install.sh
 ```
 

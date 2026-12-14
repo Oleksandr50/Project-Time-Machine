@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.10 — Raspberry Pi 5 / Ubuntu ARM64
+
+- Document the physical Ubuntu 24.04 ARM64 acceptance and its limits in EN/PL/UK/RU.
+- Add ARM64 public tests and installation verification to CI.
+- Share the existing Linux installer across x86-64 and ARM64; no installer behavior or dependency changes.
+- Preserve the original license, Oleksandr attribution and third-party notices.
+
+
 ## 0.7.9 — writable shared storage and CIFS compatibility
 
 - Allow registered destination directories and archive files with shared POSIX modes and filesystem-mapped ownership; verify actual access instead of requiring 0700/0600 on external storage.

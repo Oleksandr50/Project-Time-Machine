@@ -1,4 +1,4 @@
-# Project Time Machine 0.7.9
+# Project Time Machine 0.7.10
 
 Version 0.7.9 fixes backups to writable shared folders and existing CIFS/NAS mounts without requiring chmod, a specific POSIX owner, or remounting. Path, mount identity and integrity checks remain enforced.
 
@@ -16,8 +16,10 @@ link directly to Restore; duplicate recovery sources are removed and mode-specif
 and confirmations guide recovery. History and Diagnostics group the existing tools.
 Administrators manage folder/SMB/USB destinations in Storages and encrypted application
 export/import in Settings → Time Machine data transfer. See [storage setup and limits](docs/storages.md).
-Physical SMB/USB and ARM64 acceptance testing remains pending. Screenshots below show
-0.7.7; navigation has been reorganized in 0.7.8.
+Tested on a physical Raspberry Pi 5 with Ubuntu 24.04 ARM64 and Python 3.12.3.
+The install, reinstall, backup, restore, restart and uninstall checks passed. The public
+suite passed 262 tests and skipped five. Physical SMB/USB testing remains pending.
+Screenshots below show 0.7.7. Navigation was reorganized in 0.7.8.
 
 ## Install and use
 
@@ -26,8 +28,8 @@ Verify its checksum, extract it and open the extracted directory:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf project-time-machine-0.7.9-linux.tar.gz
-cd project-time-machine-0.7.9
+tar -xzf project-time-machine-0.7.10-linux.tar.gz
+cd project-time-machine-0.7.10
 ```
 
 From the extracted installer or a cloned source checkout, run as your normal Linux user:

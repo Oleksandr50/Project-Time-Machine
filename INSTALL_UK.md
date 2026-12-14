@@ -1,4 +1,8 @@
-# Project Time Machine 0.7.9 — Linux
+# Project Time Machine 0.7.10 — Linux
+
+Автор Project Time Machine — Oleksandr. Codex підготував документацію та перевірки Ubuntu ARM64, Oleksandr провів випробування на Raspberry Pi 5. Діє оригінальна [некомерційна ліцензія](LICENSE).
+
+На Raspberry Pi 5 з Ubuntu 24.04 ARM64 і Python 3.12.3 пройшли перевірки встановлення, резервного копіювання, відновлення, повторного встановлення, перезапуску й видалення. З відкритого набору пройшли 262 тести, п’ять пропущено. Інсталятор Linux спільний для x86-64 і ARM64. Перевірка Raspberry Pi OS, фізичних SMB і USB ще попереду.
 
 
 Створення копії спочатку відкриває форму вибору проєкту, типу та сховища. У доступного
@@ -15,8 +19,8 @@ Ubuntu: `sudo apt install python3-venv`. Запускайте інсталято
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf project-time-machine-0.7.9-linux.tar.gz
-cd project-time-machine-0.7.9
+tar -xzf project-time-machine-0.7.10-linux.tar.gz
+cd project-time-machine-0.7.10
 ./install.sh
 ```
 
